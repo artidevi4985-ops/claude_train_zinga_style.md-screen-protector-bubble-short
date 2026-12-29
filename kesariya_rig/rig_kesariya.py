@@ -1,0 +1,342 @@
+"""KESARIYA hero: procedural model, armature, 9 actions, contact sheet and motion reel. Blender 5.x.
+
+  blender --background --python rig_kesariya.py -- --out out --blend --sheet
+  blender --background --python rig_kesariya.py -- --out out --reel            (PNG frames for ffmpeg)
+Options: --engine EEVEE|CYCLES (default EEVEE)  --samples N  --size N  --frames 1-120  --only Walk,Run
+Units: about 6.1 high, faces -Y, .L is the character's left (+X). No image files are needed.
+"""
+import bpy, bmesh, sys, os, math, argparse
+from mathutils import Vector as V, Matrix, Quaternion, noise, kdtree
+ap = argparse.ArgumentParser(); ap.add_argument('--out', default='out'); ap.add_argument('--engine', default='EEVEE'); ap.add_argument('--samples', type=int, default=24)
+ap.add_argument('--size', type=int, default=560); ap.add_argument('--sheet', action='store_true'); ap.add_argument('--reel', action='store_true'); ap.add_argument('--blend', action='store_true')
+ap.add_argument('--frames', default=''); ap.add_argument('--only', default='')
+A = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []); OUT = os.path.abspath(A.out); os.makedirs(OUT, exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True);
+if A.engine.upper() == 'CYCLES': import addon_utils; addon_utils.enable('cycles')
+scn = bpy.context.scene; rad = math.radians; X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
+def ss(a, b, t): t = min(1, max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t)
+
+# ---------------------------------------------------------------- materials
+def mat(name, color, rough=.4, coat=0, sss=0, **kw):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*color, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = .06
+    if sss: b.inputs['Subsurface Weight'].default_value = sss; b.inputs['Subsurface Radius'].default_value = (.12, .04, .02)
+    for k, v in kw.items(): b.inputs[k.replace('_', ' ')].default_value = v
+    m.diffuse_color = (*color, 1); return m
+SAFFRON = (.93, .235, .012)
+M = dict(head=mat('Kesariya_Head', SAFFRON, .16, 1, .05), skin=mat('Kesariya_Skin', SAFFRON, .36, .35, .06), ganji=mat('Ganji_White', (.86, .86, .88), .85, Sheen_Weight=.3), pants=mat('Jogger_Green', (.012, .2, .055), .8, Sheen_Weight=.25),
+         shoe=mat('Sneaker_Yellow', (.86, .47, .07), .45, .2), sole=mat('Sneaker_White', (.85, .84, .8), .6), white=mat('Eye_White', (.95, .95, .97), .2, .8), iris=mat('Iris_Blue', (.01, .22, .88), .2, .8),
+         ring=mat('Iris_Rim', (.004, .03, .2), .2, .8), dark=mat('Line_Dark', (.02, .007, .004), .4), glint=mat('Glint', (1, 1, 1), .2, 0, Emission_Color=(1, 1, 1, 1), Emission_Strength=1.2), mouth=mat('Mouth', (.1, .004, .008), .5), tongue=mat('Tongue', (.75, .1, .1), .35, .5),
+         blush=mat('Blush', (.85, .05, .03), .5), tear=mat('Tear', (.25, .7, 1), .05, 1), cuff=mat('Jogger_Cuff', (.008, .14, .04), .9))
+
+# ---------------------------------------------------------------- mesh helpers
+def link(me, name, m): o = bpy.data.objects.new(name, me); scn.collection.objects.link(o); me.materials.append(M[m]); return o
+class Clay:  # union of ellipsoids and capsules -> voxel remesh -> smooth
+    def __init__(s): s.bm = bmesh.new()
+    def ell(s, c, r, ax=(X, Y, Z)):
+        R = Matrix((ax[0], ax[1], ax[2])).transposed().to_4x4()
+        bmesh.ops.create_icosphere(s.bm, subdivisions=4, radius=1, matrix=Matrix.Translation(V(c)) @ R @ Matrix.Diagonal((*r, 1)))
+    def cap(s, a, b, ra, rb, n=9):
+        a, b = V(a), V(b)
+        for i in range(n): k = i / (n - 1); bmesh.ops.create_icosphere(s.bm, subdivisions=3, radius=ra + (rb - ra) * k, matrix=Matrix.Translation(a.lerp(b, k)))
+    def done(s, name, m, voxel=.03, smooth=5, edit=None, factor=.5):
+        me = bpy.data.meshes.new(name); s.bm.to_mesh(me); s.bm.free(); o = link(me, name, m); bpy.context.view_layer.objects.active = o
+        r = o.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = voxel; bpy.ops.object.modifier_apply(modifier='r')
+        if edit: edit(o.data)
+        q = o.modifiers.new('s', 'SMOOTH'); q.factor = factor; q.iterations = smooth; bpy.ops.object.modifier_apply(modifier='s'); o.data.shade_smooth(); return o
+def cut(o, dead):  # delete vertices where dead(co)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if dead(v.co)], context='VERTS'); bm.to_mesh(o.data); bm.free()
+def folds(o, amp):  # cloth creases: amp(co) -> strength, coordinates squeezed along the fold direction
+    ns = [v.normal.copy() for v in o.data.vertices]
+    for v, n in zip(o.data.vertices, ns):
+        a, q = amp(v.co)
+        if a: v.co += n * a * (1 - 2 * abs(noise.noise(q)) ** .7 * 1.2)
+
+# ---------------------------------------------------------------- joints of the bind pose (A-pose, arms 45 degrees)
+J = {}; HEAD_C, HEAD_R = V((0, -.02, 5.32)), .77
+for s, k in ((1, 'L'), (-1, 'R')):
+    d = V((s * .7071, 0, -.7071)); S_ = V((s * .92, .02, 4.15)); E_ = S_ + d * 1.0 + Y * .05; W_ = S_ + d * 1.9
+    J[k] = dict(S=S_, E=E_, W=W_, d=d, F=-Y, O=V((s * .7071, 0, .7071)), hip=V((s * .3, .02, 2.5)), knee=V((s * .41, -.05, 1.5)), ank=V((s * .48, .04, .46)), ball=V((s * .52, -.42, .14)), toe=V((s * .55, -.74, .12)))
+FING = [(.175, .10), (.06, .03), (-.055, -.04), (-.165, -.12)]; FL = (.15, .12, .1)
+
+# ---------------------------------------------------------------- body
+c = Clay()
+c.ell((0, .03, 3.72), (.72, .46, .68)); c.ell((0, 0, 3.05), (.54, .37, .55)); c.ell((0, 0, 2.62), (.52, .38, .35)); c.cap((0, .06, 4.3), (0, 0, 4.8), .29, .25)
+for s, k in ((1, 'L'), (-1, 'R')):
+    j = J[k]; S_, E_, W_, d, F, O = (j[n] for n in ('S', 'E', 'W', 'd', 'F', 'O')); ax = (F, O, d); P = lambda b, l, f=0, o=0: b + d * l + F * f + O * o
+    c.ell((s * .34, -.26, 3.93), (.42, .27, .31)); c.ell((s * .56, .1, 3.62), (.3, .33, .56)); c.cap((s * .13, .1, 4.6), (s * .74, .05, 4.27), .2, .2); c.cap((s * .08, -.2, 4.34), (s * .8, -.08, 4.36), .085, .1); c.cap((s * .12, -.12, 4.72), (s * .06, -.24, 4.33), .1, .07)
+    c.cap(S_, E_, .25, .2); c.ell(P(S_, .1, .02, .08), (.41, .37, .45), ax); c.ell(P(S_, .56, .15, .0), (.23, .235, .35), ax); c.ell(P(S_, .5, -.16, -.03), (.215, .23, .4), ax); c.ell(P(S_, .7, -.02, .12), (.16, .14, .24), ax)
+    c.cap(E_, W_, .19, .145); c.ell(P(E_, .2, .05, .09), (.2, .18, .36), ax); c.ell(P(E_, .27, -.02, -.09), (.2, .17, .36), ax)
+    c.ell(P(W_, .2), (.21, .125, .23), ax); c.ell(P(W_, .14, .13, -.03), (.12, .1, .16), ax)
+    j['f'] = []
+    for w, fan in FING:
+        p = P(W_, .36, w); u = (d + F * fan * 1.5).normalized(); pts = [p]
+        for l in FL: pts.append(pts[-1] + u * l)
+        j['f'].append(pts); c.cap(P(W_, .2, w * .8), pts[-1], .088, .07, 9)
+    p = P(W_, .1, .17, -.03); u = (d * .72 + F * .62 - O * .12).normalized(); pts = [p, p + u * .17, p + u * .31, p + u * .42]; j['f'].append(pts); c.cap(p, pts[-1], .1, .08, 7)
+    c.cap(j['hip'], j['knee'], .3, .24); c.cap(j['knee'], j['ank'], .22, .15); c.cap(j['ank'], j['ank'] - Z * .2, .15, .14, 3)
+body = c.done('Kesariya_Body', 'skin', .026, 5)
+
+# ganji (plain, no logo): the torso, inflated and trimmed to a tank-top cut
+c = Clay(); g = .05
+c.ell((0, .03, 3.72), (.72 + g, .46 + g, .68 + g)); c.ell((0, 0, 3.05), (.58 + g, .41 + g, .55)); c.ell((0, 0, 2.75), (.63, .48, .42))
+for s in (1, -1): c.ell((s * .34, -.26, 3.93), (.42 + g, .27 + g, .31 + g)); c.ell((s * .56, .1, 3.62), (.3 + g, .33 + g, .56 + g)); c.cap((s * .13, .1, 4.6), (s * .74, .05, 4.27), .2 + g, .2 + g); c.cap((s * .1, -.2, 4.34), (s * .8, -.08, 4.36), .085 + g, .1 + g)
+ganji = c.done('Kesariya_Ganji', 'ganji', .03, 6)
+xa = lambda z: .63 + .5 * max(0, (4.0 - z) / .38) ** 1.6
+zn = lambda x, y: (4.05 if y < 0 else 4.32) + .62 * (abs(x) / .43) ** 2.6
+folds(ganji, lambda p: ((.034 * ss(3.7, 2.8, p.z) + .006), V((p.x * 1.5 + p.z * .8, p.y * 1.5, p.z * 4.2 + p.x * 1.2))))
+cut(ganji, lambda p: p.z < 2.58 or p.z > zn(p.x, p.y) or abs(p.x) > xa(p.z))
+for m_, kw in (('SMOOTH', dict(factor=.5, iterations=3)), ('SOLIDIFY', dict(thickness=.035, offset=1))):
+    bpy.context.view_layer.objects.active = ganji; q = ganji.modifiers.new('m', m_); [setattr(q, a, b) for a, b in kw.items()]; bpy.ops.object.modifier_apply(modifier='m')
+ganji.data.shade_smooth()
+
+# jogger pants with ribbed cuffs
+c = Clay(); c.ell((0, .01, 2.6), (.6, .44, .38))
+for s, k in ((1, 'L'), (-1, 'R')):
+    j = J[k]; c.cap((s * .29, .01, 2.45), j['knee'], .36, .41); c.cap(j['knee'], (s * .47, .02, 1.0), .41, .41); c.ell((s * .47, .02, .93), (.47, .45, .27)); c.cap((s * .48, .03, .74), (s * .48, .03, .6), .26, .24, 4)
+pants = c.done('Kesariya_Joggers', 'pants', .032, 5)
+folds(pants, lambda p: (.045 * ss(.72, .95, p.z) * (.45 + .55 * max(ss(1.5, .9, p.z), 1 - abs(p.z - 1.55) * 2, ss(2.0, 2.4, p.z))), V((p.x * 2.2 + p.z * 1.5, p.y * 2.2, p.z * 2.6 - abs(p.x) * 1.5))))
+pants.data.materials.append(M['cuff'])
+for f in pants.data.polygons: f.material_index = int(f.center.z < .73); f.use_smooth = True
+
+# sneakers
+shoes = []
+for s, k in ((1, 'L'), (-1, 'R')):
+    a, toe = J[k]['ank'], J[k]['toe']; u = V((toe.x - a.x, toe.y - a.y, 0)).normalized(); H = V((a.x, a.y, 0)) - u * .1; w = V((-u.y, u.x, 0)); P = lambda f, z, q=0: H + u * f + Z * z + w * q
+    def clampz(lo, hi):
+        def e(me):
+            for v in me.vertices: v.co.z = min(hi, max(lo, v.co.z))
+        return e
+    c = Clay(); c.cap(P(0, .1), P(.35, .1), .27, .27, 6); c.cap(P(.35, .1), P(.68, .1), .27, .31, 6); sole = c.done('Sole.' + k, 'sole', .028, 3, clampz(.0, .17))
+    c = Clay(); c.cap(P(.02, .24), P(.6, .2), .235, .265); c.cap(P(0, .4), P(.06, .5), .2, .19, 4); c.cap(P(.1, .42), P(.5, .3), .17, .15); up = c.done('Upper.' + k, 'shoe', .026, 4, clampz(.13, 9))
+    c = Clay(); c.cap(P(.12, .57), P(.3, .47), .085, .085, 5)
+    for i in range(4): f = .24 + .095 * i; z = .492 - .042 * i; c.cap(P(f, z, -.13), P(f + .05, z + .02, .0), .024, .024, 5); c.cap(P(f, z, .13), P(f + .05, z + .02, .0), .024, .024, 5)
+    lace = c.done('Laces.' + k, 'sole', .014, 2); shoes += [(o, k) for o in (sole, up, lace)]
+
+# ---------------------------------------------------------------- armature
+arm = bpy.data.objects.new('KESARIYA_RIG', bpy.data.armatures.new('KESARIYA_RIG')); scn.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones; ORDER = []
+def bone(n, h, t, p=None, deform=True, up=None):
+    b = eb.new(n); b.head, b.tail = V(h), V(t); b.use_deform = deform
+    if p: b.parent = eb[p]
+    if up: b.align_roll(up)
+    ORDER.append(n)
+bone('root', (0, 0, 0), (0, .8, 0), None, False); bone('pelvis', (0, .02, 2.55), (0, .02, 2.95), 'root'); bone('spine', (0, .02, 2.95), (0, .03, 3.45), 'pelvis'); bone('chest', (0, .03, 3.45), (0, .05, 4.35), 'spine')
+bone('neck', (0, .05, 4.35), (0, .0, 4.68), 'chest'); bone('head', (0, 0, 4.68), (0, 0, 6.05), 'neck')
+for s, k in ((1, 'L'), (-1, 'R')):
+    j = J[k]; bone('clavicle.' + k, (s * .12, 0, 4.3), j['S'], 'chest'); bone('upper_arm.' + k, j['S'], j['E'], 'clavicle.' + k, up=-Y); bone('forearm.' + k, j['E'], j['W'], 'upper_arm.' + k, up=-Y); bone('hand.' + k, j['W'], j['W'] + j['d'] * .34, 'forearm.' + k, up=-Y)
+    for i, pts in enumerate(j['f']):
+        for q in range(3): bone(f'{("index", "middle", "ring", "pinky", "thumb")[i]}{q + 1}.{k}', pts[q], pts[q + 1], 'hand.' + k if q == 0 else ORDER[-1], up=-Y)
+    bone('thigh.' + k, j['hip'], j['knee'], 'pelvis', up=-Y); bone('shin.' + k, j['knee'], j['ank'], 'thigh.' + k, up=-Y); bone('foot.' + k, j['ank'], j['ball'], 'shin.' + k); bone('toe.' + k, j['ball'], j['toe'], 'foot.' + k)
+for s, k in ((1, 'L'), (-1, 'R')):  # optional IK controls, see the IK sliders on the rig object
+    j = J[k]; bone('IK_hand.' + k, j['W'], j['W'] + Z * .3, 'root', False); bone('IK_elbow.' + k, j['E'] + Y * 1.2, j['E'] + Y * 1.5, 'root', False); bone('IK_foot.' + k, j['ank'], j['ank'] + Y * .3, 'root', False); bone('IK_knee.' + k, j['knee'] - Y * 1.4, j['knee'] - Y * 1.7, 'root', False)
+bpy.ops.object.mode_set(mode='OBJECT'); arm.show_in_front = True; RB = arm.data.bones; REST = {n: RB[n].matrix_local.copy() for n in ORDER}; PAR = {n: RB[n].parent.name if RB[n].parent else None for n in ORDER}
+for b in arm.pose.bones: b.rotation_mode = 'QUATERNION'
+for k in 'LR':
+    for lo, tgt, pole, prop in (('forearm.', 'IK_hand.', 'IK_elbow.', 'IK_arm_'), ('shin.', 'IK_foot.', 'IK_knee.', 'IK_leg_')):
+        arm[prop + k] = 0.0; arm.id_properties_ui(prop + k).update(min=0, max=1); pb = arm.pose.bones[lo + k]; ik = pb.constraints.new('IK'); ik.target = ik.pole_target = arm; ik.subtarget = tgt + k; ik.pole_subtarget = pole + k; ik.chain_count = 2
+        up = pb.parent.bone; pv = RB[pole + k].head_local - up.head_local; axis = pb.bone.tail_local - up.head_local; pn = axis.cross(pv); proj = pn.cross(up.tail_local - up.head_local); xx = up.matrix_local.col[0].to_3d(); ang = xx.angle(proj)
+        if xx.cross(proj).angle(up.tail_local - up.head_local) < 1: ang = -ang
+        ik.pole_angle = -ang if False else ang; dr = ik.driver_add('influence').driver; dr.type = 'SUM'; va = dr.variables.new(); va.targets[0].id = arm; va.targets[0].data_path = f'["{prop + k}"]'
+
+# ---------------------------------------------------------------- skinning
+def auto(o, allow=None):
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    off = [b for b in RB if allow and b.use_deform and not b.name.startswith(allow)]
+    for b in off: b.use_deform = False
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    for b in off: b.use_deform = True
+    empty = sum(1 for v in o.data.vertices if not v.groups); print('skin', o.name, len(o.data.vertices), 'verts, unweighted:', empty); return o
+def bind(o): o.parent = arm; m = o.modifiers.new('Armature', 'ARMATURE'); m.object = arm; return o
+def setw(o, fn):
+    for v in o.data.vertices:
+        for n, w in fn(v.co).items():
+            if w > 1e-4: (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], w, 'REPLACE')
+auto(body); auto(pants, ('pelvis', 'thigh', 'shin'))
+kd = kdtree.KDTree(len(body.data.vertices)); [kd.insert(v.co, v.index) for v in body.data.vertices]; kd.balance(); gn = [q.name for q in body.vertex_groups]
+def near(p):  # the ganji copies the skin under it, so it cannot slide through it
+    r, tot = {}, 0
+    for _, i, d in kd.find_n(p, 6):
+        w = 1 / (d + .01); tot += w
+        for q in body.data.vertices[i].groups: r[gn[q.group]] = r.get(gn[q.group], 0) + q.weight * w
+    return {n: w / tot for n, w in r.items()}
+setw(ganji, near); bind(ganji)
+for o, k in shoes: setw(o, lambda p, k=k: (lambda q: {'toe.' + k: q, 'foot.' + k: 1 - q})(ss(-.3, -.55, p.y))); bind(o)
+cut(body, lambda p: abs(p.x) < .9 and .8 < p.z < 3.45)  # skin hidden under the clothes
+for o in (body, ganji, pants): o.modifiers[-1].use_deform_preserve_volume = True
+for o, n, f in ((body, 6, .4), (pants, 8, .5)): q = o.modifiers.new('Soften', 'CORRECTIVE_SMOOTH'); q.iterations = n; q.factor = f; q.use_only_smooth = False; q.rest_source = 'ORCO'
+
+# ---------------------------------------------------------------- head and face (every expression is a shape key)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=HEAD_R, location=(0, 0, 0)); head = bpy.context.object; head.name = 'Kesariya_Head'; head.data.transform(Matrix.Translation(HEAD_C)); head.data.materials.append(M['head']); head.data.shade_smooth()
+def onhead(a, e, lift): return HEAD_C + V((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * (HEAD_R + lift)
+BASE = dict(hiH=.17, loH=.13, tilt=.075, arc=0, lx=0, ly=.0, ir=.125, brow=0, bang=.36, barc=.05, w=.2, op=0, cv=.07, side=.03, teeth=0, tear=0)
+KEYS = {'Blink': dict(hiH=-.12), 'EyesHappy': dict(hiH=.004, loH=.0, arc=.13, tilt=0), 'EyesWide': dict(hiH=.23, loH=.18, tilt=.03, ir=.115), 'EyesAngry': dict(hiH=.105, loH=.1, tilt=.12), 'EyesSad': dict(hiH=.0, loH=.03, arc=-.07, tilt=-.07), 'EyesSqueeze': dict(hiH=.004, loH=0, arc=.03, tilt=.13), 'LookL': dict(lx=.08), 'LookR': dict(lx=-.08), 'LookDown': dict(ly=-.05),
+        'BrowUp': dict(brow=.11, bang=.04, barc=.09), 'BrowAngry': dict(brow=-.05, bang=.52, barc=.02), 'BrowSad': dict(brow=.04, bang=-.42, barc=.03),
+        'MouthNeutral': dict(cv=.0, side=0, w=.17), 'MouthFrown': dict(cv=-.09, side=0, w=.16), 'MouthLaugh': dict(w=.34, op=.36, cv=.15, side=0, teeth=1), 'MouthTalk': dict(w=.2, op=.18, cv=.09, side=0, teeth=1), 'MouthShout': dict(w=.33, op=.46, cv=-.06, side=0, teeth=1), 'Tear': dict(tear=1)}
+def face(p):  # returns {part: [points]}, same topology for every p
+    R = {}
+    for s, k in ((1, 'L'), (-1, 'R')):
+        cx, cy, hw = .43, .13, .285
+        mid = lambda x: cy + p['tilt'] * x + p['arc'] * (1 - x * x); hi = lambda x: mid(x) + p['hiH'] * max(0, 1 - abs(x) ** 2.4) ** .75; lo = lambda x: mid(x) - p['loH'] * max(0, 1 - x * x) ** .75
+        hic = lambda x: max(hi(x), lo(x) + .004); at = lambda x, y, l: onhead(s * (cx + x * hw), y, l)
+        R['white' + k] = [at(i / 14 - 1, lo(i / 14 - 1) + (hic(i / 14 - 1) - lo(i / 14 - 1)) * q / 8, .006) for i in range(29) for q in range(9)]
+        gx = s * p['lx'] - .03
+        def disc(r, ox, oy, l):
+            pts = []
+            for q in range(6):
+                for i in range(32):
+                    t = i / 32 * 6.2832; x = min(.96, max(-.96, (gx + ox * s + r * q / 5 * math.cos(t)) / hw)); y = cy + .02 + p['ly'] + oy + r * 1.08 * q / 5 * math.sin(t); m = .004 * min(1, (hic(x) - lo(x)) / .03)
+                    pts.append(at(x, max(lo(x) + m, min(hic(x) - m, y)), l))
+            return pts
+        ir = p['ir']; R['ring' + k] = disc(ir, 0, 0, .011); R['iris' + k] = disc(ir * .87, 0, 0, .015); R['pupil' + k] = disc(ir * .45, 0, 0, .019); R['glint' + k] = disc(ir * .26, -.045, .055, .023)
+        def strip(fn, n, th, l):  # ribbon with a raised middle, tapered ends
+            pts = []
+            for i in range(n):
+                t = i / (n - 1); x, y = fn(t); x2, y2 = fn(min(1, t + .02)); x1, y1 = fn(max(0, t - .02)); dx, dy = x2 - x1, y2 - y1; q = math.hypot(dx, dy) or 1; h = th(t)
+                for o, li in ((-1, l * .3), (0, l), (1, l * .3)): pts.append(onhead(s * (x - dy / q * h * o), y + dx / q * h * o, li))
+            return pts
+        R['lash' + k] = strip(lambda t: (cx + (t * 2 - 1) * hw * 1.03, hic(t * 2 - 1) + .004), 33, lambda t: .008 + .013 * t, .024); R['under' + k] = strip(lambda t: (cx + (t * 2 - 1) * hw, lo(t * 2 - 1)), 33, lambda t: .005, .013)
+        R['brow' + k] = strip(lambda t: (cx - .24 + t * .5, cy + .285 + p['brow'] + p['bang'] * (t - .5) * .5 + p['barc'] * math.sin(t * 3.14)), 25, lambda t: .006 + .036 * math.sin(3.14 * (1 - t) ** .75) ** .8, .03)
+        for i in range(3): R[f'mark{i}{k}'] = strip(lambda t, i=i: (.6 + i * .065 + t * .035, -.2 + t * .085), 5, lambda t: .007, .007)
+        if k == 'L': R['tearL'] = [onhead(.47 + .045 * p['tear'] * math.cos(i / 24 * 6.2832) * (q / 4), -.06 * p['tear'] + .02 + p['tear'] * q / 4 * (.075 * math.sin(i / 24 * 6.2832) + (.06 if i == 6 else 0)), (.008 + .045 * math.sqrt(1 - (q / 4) ** 2)) if p['tear'] else -.05) for q in range(5) for i in range(24)]
+    wm, op, cv = p['w'], p['op'], p['cv']; my = -.31 + .1 * op; mid = lambda x: my + cv * (x * x - .4) + p['side'] * x; up_ = lambda x: mid(x) + op * .3 * (1 - x * x) ** .5; dn = lambda x: mid(x) - op * .8 * (1 - x * x) ** .5
+    G = [i / 16 - 1 for i in range(33)]; grid = lambda f0, f1, l, sx=1: [onhead(x * wm * sx, f0(x * sx) + (f1(x * sx) - f0(x * sx)) * q / 6, l) for x in G for q in range(7)]
+    R['mouth'] = grid(dn, up_, .008); R['teeth'] = grid(lambda x: up_(x) - .24 * op * p['teeth'] * (1 - x * x) ** .5, up_, .013 if op else .004, .93); R['tongue'] = grid(dn, lambda x: dn(x) + op * .42 * max(0, 1 - (x / .7) ** 2) ** .5, .012 if op else .004, .7)
+    ln = lambda f, l: [onhead(x * wm * 1.02 - 0, f(max(-1, min(1, x))) + o * (.013 - .006 * abs(x)), li) for x in G for o, li in ((-1, .008), (0, l), (1, .008))]
+    R['lipU'] = ln(up_, .022); R['lipD'] = ln(dn, .02); return R
+def quads(nu, nv, wrap=False): return [(i * nv + q, ((i + 1) % nu) * nv + q, ((i + 1) % nu) * nv + q + 1, i * nv + q + 1) for i in range(nu if wrap else nu - 1) for q in range(nv - 1)]
+def discf(rings, n): return [(q * n + i, (q + 1) * n + i, (q + 1) * n + (i + 1) % n, q * n + (i + 1) % n) for q in range(rings - 1) for i in range(n)]
+MATS = dict(white='white', ring='ring', iris='iris', pupil='dark', glint='glint', lash='dark', under='dark', brow='dark', mark='blush', tear='tear', mouth='mouth', teeth='white', tongue='tongue', lipU='dark', lipD='dark'); base = face(BASE); variants = {n: face({**BASE, **d}) for n, d in KEYS.items()}; FACE = [head]
+for part, pts in base.items():
+    t = next(q for q in MATS if part.startswith(q)); n = len(pts)
+    f = quads(29, 9) if t == 'white' else discf(6, 32) if t in ('ring', 'iris', 'pupil', 'glint') else discf(5, 24) if t == 'tear' else quads(33, 7) if t in ('mouth', 'teeth', 'tongue') else quads(n // 3, 3)
+    me = bpy.data.meshes.new('Face_' + part); me.from_pydata(pts, [], f); me.shade_smooth(); o = link(me, 'Face_' + part, MATS[t]); FACE.append(o)
+    for key, var in variants.items():
+        if max((a - b).length for a, b in zip(var[part], pts)) > 1e-5:
+            if not me.shape_keys: o.shape_key_add(name='Basis')
+            sk = o.shape_key_add(name=key); sk.value = 0
+            for i, q in enumerate(var[part]): sk.data[i].co = q
+for o in FACE: o.vertex_groups.new(name='head').add(range(len(o.data.vertices)), 1, 'REPLACE'); bind(o)
+def setface(keys, frame=None):
+    for o in FACE[1:]:
+        if o.data.shape_keys:
+            for b in o.data.shape_keys.key_blocks[1:]:
+                b.value = keys.get(b.name, 0)
+                if frame is not None: b.keyframe_insert('value', frame=frame)
+
+# ---------------------------------------------------------------- posing: targets for hands and feet are solved to plain FK rotations
+def rotdeg(r): return Matrix.Rotation(rad(r[2]), 3, 'Z') @ Matrix.Rotation(rad(r[1]), 3, 'Y') @ Matrix.Rotation(rad(r[0]), 3, 'X')
+def swing(a, b): return V(a).rotation_difference(V(b)).to_matrix()
+def frame3(f, p): f = V(f).normalized(); p = V(p); p = (p - f * p.dot(f)).normalized(); return Matrix((f, p, f.cross(p))).transposed()
+def two_bone(a, t, l1, l2, bend):
+    d = t - a; L = min(d.length, (l1 + l2) * .998); d.normalize(); b = V(bend) - d * V(bend).dot(d); b.normalize(); x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); h = math.sqrt(max(0, l1 * l1 - x * x)); return a + d * x + b * h, a + d * L
+hp = lambda n: REST[n].to_translation()
+def solve(p):
+    R, H = {}, {}
+    def put(n, r, h=None): par = PAR[n]; H[n] = h if h is not None else H[par] + R[par] @ (hp(n) - hp(par)); R[n] = r
+    put('root', rotdeg((0, 0, p.get('yaw', 0))), V(p.get('at', (0, 0, 0)))); rr, at = R['root'], H['root']; put('pelvis', rr @ rotdeg(p.get('pelvis', (0, 0, 0))), at + rr @ (hp('pelvis') + V(p.get('hips', (0, 0, 0)))))
+    for n in ('spine', 'chest', 'neck', 'head'): put(n, R[PAR[n]] @ rotdeg(p.get(n, (0, 0, 0))))
+    for s, k in ((1, 'L'), (-1, 'R')):
+        j = J[k]; a = p.get('arm' + k); sp = p.get('space' + k, 'chest'); cl = p.get('shrug', 0); W = H[sp] + R[sp] @ (V(a[0]) - hp(sp)) if a else None
+        if a: cl += 26 * ss(0, 1.3, (R['chest'].transposed() @ (W - H['chest'])).z - .55)
+        put('clavicle.' + k, R['chest'] @ rotdeg((0, -s * cl, 0))); n1, n2, n3 = 'upper_arm.' + k, 'forearm.' + k, 'hand.' + k; pr = R['clavicle.' + k]; put(n1, pr)
+        if a:
+            E, W = two_bone(H[n1], W, (j['E'] - j['S']).length, (j['W'] - j['E']).length, R['chest'] @ V(a[1])); r1 = swing(pr @ (j['E'] - j['S']), E - H[n1]) @ pr; r2 = swing(r1 @ (j['W'] - j['E']), W - E) @ r1; r3 = r2
+            if len(a) > 2 and a[2]:
+                r3 = R[sp] @ frame3(*a[2]) @ frame3(j['d'], -j['O']).transposed(); ax = (W - E).normalized(); q = (r3 @ r2.transposed()).to_quaternion(); tw = 2 * math.atan2(V((q.x, q.y, q.z)).dot(ax), q.w); tw = (tw + math.pi) % (2 * math.pi) - math.pi; r2 = Matrix.Rotation(tw * .55, 3, ax) @ r2
+            R[n1] = r1; put(n2, r2); put(n3, r3)
+        else: put(n2, pr); put(n3, pr)
+        curl = p.get('curl' + k, p.get('curl', .12)); ax = j['d'].cross(-j['O'])
+        for f in ('index', 'middle', 'ring', 'pinky'):
+            for q, deg in ((1, 82), (2, 98), (3, 62)): nm = f'{f}{q}.{k}'; put(nm, R[PAR[nm]] @ Matrix.Rotation(rad(deg * curl), 3, ax))
+        for q, deg in ((1, 20), (2, 42), (3, 45)): nm = f'thumb{q}.{k}'; put(nm, R[PAR[nm]] @ Matrix.Rotation(rad(deg * curl), 3, (ax - j['d'] * s * .9 * (q == 1)).normalized()))
+        L = p.get('leg' + k); put('thigh.' + k, R['pelvis'])
+        if L is None: L = (j['ank'], (s * .1, -1, 0), (0, 0, 0))
+        Kn, An = two_bone(H['thigh.' + k], at + rr @ V(L[0]), (j['knee'] - j['hip']).length, (j['ank'] - j['knee']).length, rr @ V(L[1])); r1 = swing(R['pelvis'] @ (j['knee'] - j['hip']), Kn - H['thigh.' + k]) @ R['pelvis']; R['thigh.' + k] = r1; put('shin.' + k, swing(r1 @ (j['ank'] - j['knee']), An - Kn) @ r1); fr = rr @ rotdeg(L[2]); put('foot.' + k, fr); put('toe.' + k, fr @ rotdeg((-(L[3] if len(L) > 3 else 0), 0, 0)))
+    return R, H
+LASTQ = {}
+def apply(p, frame=None):
+    R, H = solve(p); PM = {n: Matrix.Translation(H[n]) @ (R[n] @ REST[n].to_3x3()).to_4x4() for n in R}
+    for n in ORDER:
+        if n not in PM: continue
+        par = PAR[n]; rest = (PM[par] @ REST[par].inverted() @ REST[n]) if par else REST[n]; loc, q, _ = (rest.inverted() @ PM[n]).decompose()
+        if n in LASTQ and q.dot(LASTQ[n]) < 0: q.negate()
+        LASTQ[n] = q; b = arm.pose.bones[n]; b.rotation_quaternion = q; b.location = loc if n in ('root', 'pelvis') else (0, 0, 0)
+        if frame is not None:
+            b.keyframe_insert('rotation_quaternion', frame=frame)
+            if n in ('root', 'pelvis'): b.keyframe_insert('location', frame=frame)
+    setface(p.get('face', {}), frame)
+
+# ---------------------------------------------------------------- the 9 actions; t runs 0..1 over each clip
+sin, cos, pi = math.sin, math.cos, math.pi
+def gait(t, A_, lift, duty, drop, lean, run):
+    p = dict(hips=(0, 0, -drop + (.05 if run else .035) * cos(4 * pi * t + (0 if not run else pi))), spine=(lean, 0, 0), chest=(lean * .4, 0, 0), head=(-lean * 1.0, 0, 0), curl=.95 if run else .7); w = sin(2 * pi * (t + .25))
+    p['pelvis'] = (lean * .3, 0, -8 * w); p['chest'] = (lean * .4, 0, 16 * w)
+    for s, k, o in ((1, 'L', 0), (-1, 'R', .5)):
+        q = (t + o) % 1
+        if q < duty: u = q / duty; y = -A_ + 2 * A_ * u; z = 0; pitch = -18 * (1 - ss(0, .18, u)) + 38 * ss(.68, 1, u); z = .26 * ss(.68, 1, u) + .05 * (1 - ss(0, .18, u))
+        else: u = (q - duty) / (1 - duty); y = A_ - 2 * A_ * ss(0, 1, u); z = .26 * (1 - u) + .05 * u + lift * sin(pi * u) ** (1 if not run else .8) * (1 if not run else (1.25 - u * .7)); pitch = 38 * (1 - u) * (1.7 if run else 1) - 18 * u
+        p['leg' + k] = ((s * .3, y, .46 + z), (s * .12, -1, 0), (pitch, 0, s * 5), 30 * ss(.6, .95, q / duty) if q < duty else 0)
+        a = -cos(2 * pi * (t + o)) * (.95 if run else .72)  # opposite arm swings forward
+        if run: p['arm' + k] = ((s * (1.0 - .2 * max(0, a)), -.15 - .95 * a, 3.42 + .75 * max(0, a) + .1 * max(0, -a)), (s * .35, 1, -.5))
+        else: p['arm' + k] = ((s * 1.42, -.1 - .85 * a, 2.62 + .32 * abs(a)), (s * .5, 1, -.1))
+    return p
+def a_pose(t): return dict(yaw=360 * t, face={})
+def walk(t): return {**gait(t * 2 % 1, .62, .2, .6, .17, 5, False), 'yaw': 42, 'face': {}}
+def run(t): return {**gait(t * 3 % 1, .92, .62, .42, .34, 19, True), 'yaw': 48, 'face': {'BrowAngry': .5}}
+def jump(t):
+    u = t * 1.0; c0 = ss(0, .16, u) * (1 - ss(.16, .28, u)) + ss(.8, .87, u) * (1 - ss(.87, 1, u)); air = min(1, max(0, (u - .22) / .6)); h = 1.55 * 4 * air * (1 - air); k_ = ss(.22, .4, u) * (1 - ss(.66, .82, u)); p = dict(yaw=12, hips=(0, .1 * c0, -.12 - .55 * c0 + h), spine=(18 * c0 - 8 * k_, 0, 0), head=(-10 * k_, 0, 0), curl=.95, face={'MouthLaugh': max(k_, .25), 'EyesWide': k_ * .8, 'BrowUp': k_})
+    for s, k in ((1, 'L'), (-1, 'R')):
+        up = ss(.16, .32, u) * (1 - ss(.7, .95, u)); lo, hi = V((s * 1.45, .35 * c0 - .15, 2.75)), V((s * 1.55, -.25, 5.55)); m = lo.lerp(hi, up) + V((s * .75 * sin(pi * up), 0, 0)); p['arm' + k] = (m, (s * .8, .7, -.35)); fold = (.85, .45) if s > 0 else (.35, .8)
+        p['leg' + k] = ((s * (.55 + .12 * k_), .04 + fold[1] * k_, .46 + h * .95 + fold[0] * k_ * .75), (s * .55, -1, 0), (38 * k_ + 20 * (1 if 0 < air < 1 else 0) * (1 - k_), 0, s * 14))
+    return p
+def fight(t):
+    j_ = lambda c_: ss(c_ - .09, c_, t) * (1 - ss(c_ + .13, c_ + .27, t)); L_, R_ = j_(.2) + j_(.86) * 0, j_(.55); L_ = max(L_, ss(.78, .87, t)); b = .03 * sin(t * 6 * pi); p = dict(yaw=0, hips=(.12 * L_ - .1 * R_, -.05, -.62 + b), pelvis=(4, 0, -14 * L_ + 16 * R_ * .8), spine=(8, 3 * L_, -8 * L_ + 12 * R_), chest=(3, 0, -12 * L_ + 26 * R_), head=(-6, 0, 38 * L_ - 22 * R_ + 6), curl=1, face={'BrowAngry': 1, 'EyesAngry': .8, 'MouthFrown': .6})
+    g_ = V((.62, -.95, 4.2)); p['armL'] = (g_.lerp(V((2.6, -.75, 4.1)), L_), (.7, .25, -1)); p['armR'] = (V((-.6, -.92, 4.2)).lerp(V((-.35, -1.95, 4.15)), R_), (-.7, .25, -1))
+    p['legL'] = ((1.08, -.12, .46), (.75, -1, 0), (0, 0, 28)); p['legR'] = ((-1.08, .12, .46), (-.75, -1, 0), (0, 0, -28)); return p
+def sad(t):
+    b = sin(t * 4 * pi); w = .045 * sin(t * 6 * pi); return dict(yaw=14, hips=(0, .06, -.05), pelvis=(3, 0, 0), spine=(11 + b, 0, 0), chest=(11 + b * 1.5, 0, 0), neck=(6, 0, 0), head=(12 + b, 3, 6), shrug=-7, spaceL='head', armL=((.47 + w, -1.08, 4.93), (.8, -.1, -1), ((-.12, .12, 1), (-.1, 1, 0))), curlL=.3, armR=((-1.2, -.25, 2.42), (-.4, 1, 0)), curlR=.45, face={'EyesSad': 1, 'BrowSad': 1, 'MouthFrown': 1, 'Tear': .6 + .4 * abs(b)})
+def laugh(t):
+    b = sin(t * 14 * pi); p = dict(yaw=0, hips=(0, -.1, -.1 + .02 * b), pelvis=(-3, 0, 0), spine=(-8 + 1.6 * b, 0, 0), chest=(-7 + 2 * b, 0, 0), head=(-9 + 2.5 * b, 5 * sin(t * 4 * pi), 0), shrug=3 + 2.5 * b, curl=.16, face={'EyesHappy': 1, 'BrowUp': .8, 'MouthLaugh': .85 + .15 * b})
+    for s, k in ((1, 'L'), (-1, 'R')): p['arm' + k] = ((s * .74, -.72, 3.13 + .06 * s), (s, .3, -.25), ((-s, -.12, -.08), (0, 1, 0))); p['leg' + k] = ((s * .58, .04, .46), (s * .3, -1, 0), (0, 0, s * 8))
+    return p
+def talk(t):
+    b = sin(t * 4 * pi); m = abs(sin(t * 9 * pi)); return dict(yaw=10, hips=(-.05, 0, -.05), pelvis=(0, 0, -3), spine=(0, 2, 0), chest=(1, 0, 6 + 3 * b), head=(-2 + 2 * b, -5, 6), curlL=.1, curlR=.3, armL=((1.62, -.95, 3.95 + .12 * b), (.5, .5, -1), ((.62, -.45, .62), (-.55, .1, .8))), armR=((-.82, -.62, 2.95), (-1, .55, -.1), ((1, -.2, -.1), (0, 1, .1))), legL=((.6, -.02, .46), (.3, -1, 0), (0, 0, 10)), legR=((-.5, .04, .46), (-.2, -1, 0), (0, 0, -8)), face={'MouthTalk': .35 + .65 * m, 'EyesWide': .45, 'BrowUp': .75 + .25 * b})
+def shout(t):
+    k_ = ss(.0, .25, t) * (1 - .25 * ss(.88, 1, t)); q = .018 * sin(t * 60 * pi) * k_; p = dict(yaw=0, hips=(q, 0, -.12 - .4 * k_), pelvis=(5 * k_, 0, 0), spine=(6 * k_, 0, 0), chest=(-4 * k_, 0, 0), head=(-7 * k_, q * 90, 0), shrug=5 * k_, curl=1, face={'EyesSqueeze': k_, 'BrowAngry': k_, 'MouthShout': k_})
+    for s, k in ((1, 'L'), (-1, 'R')): p['arm' + k] = (V((s * 1.45, -.2, 2.7)).lerp(V((s * 1.72, -.82 + q, 3.78 + q)), k_), (s * .55, .55, -1)); p['leg' + k] = ((s * (.55 + .4 * k_), .04, .46), (s * .7, -1, 0), (0, 0, s * (8 + 16 * k_)))
+    return p
+CLIPS = [('A-Pose', a_pose, 48, 0), ('Walk', walk, 48, .04), ('Run', run, 42, .02), ('Jump', jump, 40, .5), ('Fight', fight, 48, .95), ('Sad', sad, 48, .15), ('Laugh', laugh, 44, .1), ('Talk', talk, 48, .16), ('Shout', shout, 40, .6)]
+LABEL = dict(Fight='FIGHT / COMBAT', Sad='EMOTIONAL / SAD', Talk='TALK / GESTURING', Shout='SHOUT / ROAR')
+
+# ---------------------------------------------------------------- stage
+bpy.ops.mesh.primitive_plane_add(size=60); fl = bpy.context.object; fl.name = 'Stage_Floor'; fl.data.materials.append(mat('Stage', (.8, .8, .82), .6))
+bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 14, 0), rotation=(pi / 2, 0, 0)); bpy.context.object.name = 'Stage_Wall'; bpy.context.object.data.materials.append(fl.data.materials[0])
+def light(n, loc, e, size, col, aim=(0, 0, 3)): l = bpy.data.lights.new(n, 'AREA'); l.energy = e; l.size = size; l.color = col; o = bpy.data.objects.new(n, l); o.location = loc; o.rotation_euler = (V(aim) - V(loc)).to_track_quat('-Z', 'Y').to_euler(); scn.collection.objects.link(o)
+light('Key', (-5, -8, 9.5), 1150, 3, (1, .95, .88)); light('Fill', (8, -7, 4), 330, 5, (.82, .9, 1)); light('Rim', (4, 7, 9), 1100, 3, (1, .97, .95)); light('Wall', (0, 5, 11), 500, 8, (1, 1, 1), (0, 14, 4))
+wd = bpy.data.worlds.new('World'); scn.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.82, .88, 1, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = .42
+cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scn.collection.objects.link(cam); scn.camera = cam; cam.data.lens = 70; cam.location = (0, -17.5, 4.3); cam.rotation_euler = (V((0, 0, 3.0)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+tx = bpy.data.curves.new('Label', 'FONT'); tx.align_x = 'CENTER'; tx.size = .36; tx.materials.append(M['dark']); lab = bpy.data.objects.new('Label', tx); lab.parent = cam; lab.location = (0, -3.28, -17); scn.collection.objects.link(lab)
+r = scn.render; r.engine = 'CYCLES' if A.engine.upper() == 'CYCLES' else 'BLENDER_EEVEE'; r.resolution_x = r.resolution_y = A.size; r.fps = 24; r.image_settings.file_format = 'PNG'; scn.view_settings.view_transform = 'Khronos PBR Neutral'
+if r.engine == 'CYCLES': scn.cycles.samples = A.samples; scn.cycles.use_denoising = True; scn.cycles.max_bounces = 4; r.use_persistent_data = True
+else:
+    try: scn.eevee.taa_render_samples = max(32, A.samples); scn.eevee.use_raytracing = False
+    except AttributeError: pass
+only = A.only.split(',') if A.only else None
+if A.sheet:
+    for i, (n, fn, _, t) in enumerate(CLIPS):
+        if only and n not in only: continue
+        apply(fn(t)); tx.body = LABEL.get(n, n.upper()); r.filepath = os.path.join(OUT, f'pose_{i + 1:02d}_{n}.png'); bpy.ops.render.render(write_still=True)
+if A.reel or A.blend:
+    f = 1; lab_at = []
+    for n, fn, L, _ in CLIPS:
+        scn.timeline_markers.new(n, frame=f); lab_at.append((f, LABEL.get(n, n.upper())))
+        for q in range(L): apply(fn(q / (L - 1) if n in ('A-Pose', 'Jump', 'Fight', 'Shout') else q / L), f + q)
+        f += L
+    scn.frame_start, scn.frame_end = 1, f - 1
+    if A.blend: scn.frame_set(1); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'kesariya_rig.blend'), compress=True)
+    if A.reel:
+        a, b = (int(q) for q in A.frames.split('-')) if A.frames else (1, f - 1)
+        for q in range(a, b + 1):
+            scn.frame_set(q); tx.body = [l for s, l in lab_at if s <= q][-1]; r.filepath = os.path.join(OUT, f'reel_{q:04d}.png'); bpy.ops.render.render(write_still=True)
+    print('REEL_FRAMES', f - 1)
