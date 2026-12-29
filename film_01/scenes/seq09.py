@@ -5,7 +5,7 @@ CAST = ['kesariya', 'tara', 'aapa', 'bunty']; KY, AY, TY, BY = V((-1.4, 2.4, 0))
 def build_set(place):
     P = S8.build_set('yard'); bk = E.mat('Cam_Body', (.03, .03, .035), .4, .3); gl = E.mat('Lens_Glow', (.6, .85, 1), .2, 0, 6); group(P, 'proj', [E.box((0, 0, 0), (.62, .5, .34), bk, 0, .07, 'Prop'), E.cyl((.12, -.24, .02), (.12, -.34, .02), .11, gl, 20, 'Prop'), E.box((0, .04, .2), (.36, .5, .05), E.mat('Phone', (.02, .05, .1), .15, 0), 0, .02, 'Prop')]); E.light('Warm', (1, -6, 7), 420, (1, .78, .55), 3, aim=(1, 2.5, 3)); return P
 def film(t, u, c, P, m=0):
-    T0 = t + (0, 5, 8.5)[m]; pour(P, T0); k, a = c['kesariya'], c['aapa']; g = ease((T0 - .4) / .8) - ease((T0 - 1.6) / .9) * 0; q = ease((T0 - 1.5) / .9); p0 = KY + V((.15, -1.3, 2.4)); p1 = AY + V((-.35, -1.05, 3.05)); w = p0.lerp(p1, q)
+    T0 = t + (0, 5, 8.5)[m]; pour(P, T0); k, a = c['kesariya'], c['aapa']; g = ease((T0 - .4) / .8) - ease((T0 - 1.6) / .9) * 0; q = ease((T0 - 1.5) / .9); p0 = KY + V((.15, -1.3, 2.4)); p1 = AY + V((-.95, -.95, 2.5)); w = p0.lerp(p1, q)
     low(k, T0, KY, 24, nod=16 - 14 * q, look=22 * q, spaceR='root', armR=(local(k, KY, 24, p0), (-1, .2, -.4), ((.6, -.7, .15), (0, .1, 1))), curlR=.1 + .3 * ease((T0 - 3) / 1), armL=((.75, -.75, 1.5), (1, .3, 0)), face={'BrowSad': 1 - .5 * (m > 0), 'EyesSad': .3 * (m == 0), 'BrowUp': .3 * (m > 0), 'MouthLaugh': .3 * (m == 1) * ease((t - 1.8) / .8), 'MouthFrown': .4 * (m == 0)})
     low(a, T0, AY, -34, look=-6, nod=8 - 6 * (m == 2), spaceR='root', armR=(V((-.8, -.6, 2.0)).lerp(local(a, AY, -34, w), g), (-1, .2, -.3)), armL=((.7, -.8, 1.9 + .8 * (m == 2)), (1, .3, 0)), curl=.45, face={'BrowSad': .4, 'BrowUp': .4 + .4 * (m == 2), 'MouthLaugh': .25 + .3 * (m == 2)}); P['bit'].location = p0.lerp(w, 1) + V((.05, -.14, .12)); P['bit'].rotation_euler = (.15 + .7 * q, 0, .35 - .6 * q)
 def sheets(t, u, c, P): pour(P, t); q = ease((t - .9) / .5); stand(c['tara'], t, TY, 20 + 30 * q, look=24 * q, nod=-16 * q, armL=((.62, -.55, 3.0), (1, .5, 0)), face={'BrowUp': .9 * q, 'EyesWide': .5 * q, 'MouthLaugh': .5 * ease((t - 1.7) / .4)}); stand(c['bunty'], t, BY, -10, face=SAD)
@@ -25,7 +25,7 @@ SHOTS = [
     Shot('gadget', 4.5, g_(0), lambda t, u: (V((4.6, -5.6 + .5 * u, 4.2)), V((5.0, 3, 4.05)), 42), place='yard'),
     Shot('match', 3.5, g_(1), lambda t, u: (V((3.4, -4.4, 4.2)), V((6.0, 3.2, 4.3)), 50), [('bunty', 'इससे तो मैं बाहर वालों को मैच दिखाता हूँ', .4, 3.0)], place='yard'),
     Shot('plan', 10.5, g_(2), lambda t, u: (V((6.6, -5.0 + .8 * u, 4.3)), V((4.3, 3.2, 4.2)), 44 + 4 * u), [('tara', 'आज रिप्ले भी दिखाएँगे', .4, 2.0), ('tara', 'आपा फ़ोन का कैमरा चालू रखना', 2.7, 4.7), ('tara', 'बंटी चादरें जोड़', 5.4, 6.7), ('tara', 'हम सामने वाली सीढ़ी से जाएँगे', 7.4, 9.6)], place='yard'),
-    Shot('and_the_reel', 2.5, r_(0), lambda t, u: (V((1.2, -4.8, 4.2)), V((-1.35, 2.3, 3.4 + .8 * ease(u * 1.5))), 48), [('kesariya', 'और पापा की रील', .8, 2.0)], place='yard'),
-    Shot('safe', 4, r_(1), lambda t, u: (V((-1.9, -4.8, 4.2)), V((.2, 2.4, 4.0)), 46), [('aapa', 'सही सलामत है', .4, 1.5), ('aapa', 'सुबह मशीन का लेंस बदलेंगे', 1.9, 3.6)], place='yard'),
+    Shot('and_the_reel', 2.5, r_(0), lambda t, u: (V((1.4, -6.4, 4.4)), V((-1.1, 2.3, 3.6 + .8 * ease(u * 1.5))), 48), [('kesariya', 'और पापा की रील', .8, 2.0)], place='yard'),
+    Shot('safe', 4, r_(1), lambda t, u: (V((-1.9, -6.2, 4.5)), V((-.1, 2.4, 4.35)), 46), [('aapa', 'सही सलामत है', .4, 1.5), ('aapa', 'सुबह मशीन का लेंस बदलेंगे', 1.9, 3.6)], place='yard'),
     Shot('three_beats', 5, flap, lambda t, u: (V((0, -10.5 + 1.8 * ease(u), 2.2)), V((-.2, 1.5, 4.2)), 34), place='yard'),
 ]
