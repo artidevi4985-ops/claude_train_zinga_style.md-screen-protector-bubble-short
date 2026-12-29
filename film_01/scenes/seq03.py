@@ -16,6 +16,7 @@ def build_set(place):
     e.location = (-15.7, 2, 0); go = E.mat('Trim_Gold', T.GOLD, .3, .8); k = bpy.data.objects.new('Prop_Key', None); bpy.context.scene.collection.objects.link(k)
     for o in [E.cyl((0, 0, 0), (0, 0, .05), .13, go, 28, 'Prop'), E.cyl((0, -.12, .025), (0, -.62, .025), .035, go, 12, 'Prop'), E.box((.07, -.56, .025), (.12, .05, .05), go, 0, .01, 'Prop')] + [E.cyl((.15 * math.cos(i * .5236), .15 * math.sin(i * .5236), .025), (.22 * math.cos(i * .5236), .22 * math.sin(i * .5236), .025), .018, go, 8, 'Prop') for i in range(12)]: o.parent = k
     for c in k.children: c.hide_render = place != 'rana'
+    if place == 'hall': E.light('Crowd', (1, 6, 9), 900, (1, .9, .78), 6, aim=(1.5, -5, 3))
     if place == 'rana': E.light('Door_Key', (-8, -5, 8), 700, (1, .8, .6), 3, aim=(-14, 2, 3.5))
     P.update(door=e, bolt=b, key=k); return P
 def sit(h, t, at, yaw=180, **kw):
@@ -40,14 +41,14 @@ def scrape(t, u, c, P):
     b = 1.0 * ease((t - 2.0) / .28); shake = .03 * math.sin(t * 60) * (2.0 < t < 2.35)
     for o, l in P['rows']: o.location = l + V((shake, -b, 0))
     crowd(c, t if t > 2 else 0, b, lambda n: 0, {'MouthLaugh': 0, 'EyesWide': .25, 'Blink': 1 if .95 < t < 1.08 else 0}); c['moh1'].on = True
-def standup(t, u, c, P): sit(c['kesariya'], t, (SX(4), -.05, 0), 180, look=-52 * ease(t / .5), nod=-3, face={'BrowSad': .8, 'BrowUp': .4, 'MouthLaugh': .15})
+def standup(t, u, c, P): crowd(c, t, 1); sit(c['kesariya'], t, (SX(4), -.05, 0), 180, look=-20 * ease(t / .5), nod=3 + 4 * math.sin(t * 3), face={'BrowSad': .8, 'BrowUp': .4, 'MouthLaugh': .15})
 def nahi(t, u, c, P):
     for o, l in P['rows']: o.location = l + V((0, -1, 0))
     y = ease((t - .35) / .2) * (1 - ease((t - 1.6) / .5))
     for i, (n, (seat, yy)) in enumerate(ROWS.items()): q = ease((t - .3 - i * .09) / .2) * (1 - ease((t - 1.7) / .5)); sit(c[n], t + i, (SX(seat), yy - 1, 0), 180, nod=-6 * q, armL=(V((.78, -.95, 2.6)).lerp(V((1.15, -1.15, 4.5 + .1 * math.sin(t * 20))), q), (1, .3, -.5)), armR=(V((-.78, -.95, 2.6)).lerp(V((-1.15, -1.15, 4.5 - .1 * math.sin(t * 20))), q), (-1, .3, -.5)), curl=.05, face={'MouthShout': q, 'EyesWide': q, 'BrowUp': q})
 TR, RR = (-9.2, 8.2, 0), (-12.2, 9.3, 0)
 def key_at(c, P, t, up):
-    w = V(TR) + V((-.35, -1.35, 3.9 + .5 * up)); P['key'].location = w + V((0, -.1, .35)); P['key'].rotation_euler = (math.radians(80), 0, math.radians(18 * math.sin(t * 2))); return local(c['tara'], TR, -12, w + V((.02, .1, -.35)))
+    w = V(TR) + V((-.75, -1.25, 3.75 + .12 * up)); P['key'].location = w + V((0, -.1, .35)); P['key'].rotation_euler = (math.radians(80), 0, math.radians(18 * math.sin(t * 2))); return local(c['tara'], TR, -12, w + V((.02, .1, -.35)))
 def rana(t, u, c, P):
     w = key_at(c, P, t, 1); stand(c['tara'], t, TR, -12, look=-40 * ease((t - 1.2) / .4), spaceR='root', armR=(w, (-1, .3, -.6)), curlR=.7, armL=((.95, -.42, 2.85), (1, .5, .1)), face={'BrowAngry': .5 * ease((t - 1.2) / .4), 'BrowUp': 0})
     s = ease(t / 1.3); at = (-14.2 + 2.0 * s, 9.4, 0); stand(c['rana'], t, at, 34, look=8, nod=4, armR=((-.75, -1.0, 3.55), (-1, .2, -.4)), curlR=.75, armL=((1.1, -.3, 2.6), (1, .6, 0)), curlL=.8, face={'EyesAngry': .35, 'BrowAngry': .7, 'LookDown': 0})
@@ -61,10 +62,10 @@ SHOTS = [
     Shot('free', 2.5, lambda t, u, c, P: ticket(t, u, c, P, 1), lambda t, u: (V((7.4, -.6 + .3 * u, 4.6)), V((5.5, 6.6, 4.3)), 50), [('tara', 'शो तो मुफ़्त है', .4, 1.7)], place='yard'),
     Shot('punchline', 4.5, bpunch, lambda t, u: (V((5.4, .0 + .5 * u, 4.6)), V((7.8, 7.6, 4.45)), 48), [('bunty', 'शो मुफ़्त है', .3, 1.3), ('bunty', 'आगे बैठोगी तो केसरिया के पीछे बैठोगी', 1.7, 4.0)], place='yard'),
     Shot('walk_in', 4.5, walkin, lambda t, u: (V((-8.5 + .8 * u, -10.5, 8.2)), V((1.2, 3.0, 3.6)), 27), place='hall'),
-    Shot('blocked', 3.0, pov, lambda t, u: (V((SX(4), -5.0 + .25 * u, 4.55)), V((SX(4) * .7, 10, 5.3)), 28), place='hall'),
-    Shot('scrape', 3.5, scrape, lambda t, u: (V((2.9, 4.2, 5.4)), V((1.4, -5.2, 3.35)), 27), place='hall'),
-    Shot('stand_up', 2.5, standup, lambda t, u: (V((5.6, -5.6, 4.9)), V((SX(4) - .1, 0, 4.2)), 46), [('kesariya', 'मैं खड़ा हो जाता हूँ', .6, 2.0)], place='hall'),
-    Shot('nahi', 2.8, nahi, lambda t, u: (V((2.6, 3.2 - .4 * u, 5.2)), V((1.4, -6.0, 3.5)), 29), place='hall'),
+    Shot('blocked', 3.0, pov, lambda t, u: (V((SX(4), -2.75 + .1 * u, 4.95)), V((SX(4) * .72, 10, 5.6)), 27), place='hall'),
+    Shot('scrape', 3.5, scrape, lambda t, u: (V((2.2, 4.4, 8.3)), V((1.5, -5.4, 3.3)), 30), place='hall'),
+    Shot('stand_up', 2.5, standup, lambda t, u: (V((3.6, 5.6 - .3 * u, 5.0)), V((SX(4) + .1, -1, 4.0)), 40), [('kesariya', 'मैं खड़ा हो जाता हूँ', .6, 2.0)], place='hall'),
+    Shot('nahi', 2.8, nahi, lambda t, u: (V((2.0, 3.6 - .5 * u, 8.2)), V((1.5, -6.2, 3.4)), 31), place='hall'),
     Shot('rana', 5.2, rana, lambda t, u: (V((-9.6 - .3 * u, .9, 4.6)), V((-10.8, 9, 4.35)), 40), [('rana', 'पुरानी मशीन की है', 2.6, 4.2)], place='rana'),
     Shot('retort', 6.0, retort, lambda t, u: (V((-11.6, 1.6 + .5 * u, 4.6)), V((-9.9, 8.4, 4.45)), 44), [('tara', 'मशीन बिजली से चलती है', .7, 2.3), ('tara', 'आप कौन से ज़माने से चल रहे हैं', 2.8, 4.9)], place='rana'),
     Shot('blows', 5.5, door, lambda t, u: (V((-5.5 - 1.5 * u, -1.6, 3.4)), V((-15.6, 2, 3.8)), 38 + 8 * u), hits=HITS, place='rana'),
