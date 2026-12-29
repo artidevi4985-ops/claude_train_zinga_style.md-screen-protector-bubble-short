@@ -13,13 +13,15 @@ def nobody(t, u, c, P, floor=0):
     if not floor: sit(h, t, (X, -.05, 0), 180, look=-26 * math.sin(min(t, 2) * 2.2), face={'BrowSad': .7, 'BrowUp': .3}); return
     r = ease((t - .3) / .6); d = ease((t - 1.1) / .8); stand(h, t, (X, -.05 + 1.9 * r, 0), 180, hips=(0, .1, -.62 * (1 - r) * 1 - 1.85 * d), spine=(4, 0, 0), legL=((.5 + .25 * d, -1.15 * (1 - r) - 1.45 * d, .46), (.15 + .5 * d, -1, .3), (0, 0, 6)), legR=((-.5 - .25 * d, -1.15 * (1 - r) - 1.45 * d, .46), (-.15 - .5 * d, -1, .3), (0, 0, -6)), armL=((.9, -1.0, 2.6 - 1.3 * d), (1, .4, 0)), armR=((-.9, -1.0, 2.6 - 1.3 * d), (-1, .4, 0)), face={'BrowUp': .5, 'MouthLaugh': .6})
 def hair(t, u, c, P, m=0):  # Bunty rises into frame: hair first, then the grin
-    r = ease((t - .5) / 1.2) if m == 0 else 1; b = c['bunty']; nobody(t + 3, u, c, P, 1); tn = ease((t - .15) / .4) * m; stand(b, t * 1.4, (X + .2, 5.6, -5.2 * (1 - r) - 1.75), 180 - 168 * tn, look=0, nod=-4, armR=(V((-1.0, -.6, 2.8)).lerp(V((-.75, -.9, 5.6)), ease((t - .7) / .4) * m), (-1, .3, -.2)), curl=.2, face={'BrowUp': .9, 'MouthLaugh': .6})
-def shout(t, u, c, P): nobody(t + 3, u, c, P, 1); [sit(c[n], t + i, (SX(s), y, 0), 180, nod=-8, armL=((1.1, -1.2, 4.6 + .1 * math.sin(t * 20)), (1, .3, -.5)), armR=((-1.1, -1.2, 4.6 - .1 * math.sin(t * 20)), (-1, .3, -.5)), curl=.1, face={'BrowAngry': .5, 'BrowUp': .5, 'MouthShout': .9}) for i, (n, s, y) in enumerate(G)]
+    b = c['bunty']; nobody(t + 3, u, c, P, 1); pat = ease((t - .9) / .3) * m; w = ease((t - .15) / .9) if m == 0 else 1; d = ease((t - 1.1) / .45) if m == 0 else 1
+    if d <= 0: put(b, 'Walk', (t * .9) % 1, at=(X + 4.2 * (1 - w), .75, 0), yaw=-90)
+    else: sit(b, t, (X, -.05 + .8 * (1 - d), .75 * (1 - d)), 180, nod=-4, armR=(V((-.78, -.95, 2.6)).lerp(V((-.7, -.7, 5.75 + .12 * math.sin(t * 11))), pat), (-1, .3, -.2)), curl=.2, face={'BrowUp': .9, 'MouthLaugh': .6})
+def shout(t, u, c, P): nobody(t + 3, u, c, P, 1); sit(c['bunty'], t, (X, -.05, 0), 180, face={'BrowUp': .9, 'EyesWide': .5}); [sit(c[n], t + i, (SX(s), y, 0), 180, nod=-8, armL=((1.1, -1.2, 4.6 + .1 * math.sin(t * 20)), (1, .3, -.5)), armR=((-1.1, -1.2, 4.6 - .1 * math.sin(t * 20)), (-1, .3, -.5)), curl=.1, face={'BrowAngry': .5, 'BrowUp': .5, 'MouthShout': .9}) for i, (n, s, y) in enumerate(G)]
 SHOTS = [
-    Shot('note', 3.5, note, lambda t, u: (V((X - .6, -8.6 + 1.4 * u, 4.3)), V((X + .5, -2.6, 3.4)), 42), place='note'),
+    Shot('note', 3.5, note, lambda t, u: (V((X - .9, -6.6 + .4 * u, 5.6)), V((X + .55, -2.4, 3.35)), 34), place='note'),
     Shot('nobody', 2.5, nobody, lambda t, u: (V((X - .4, 7.4, 6.6)), V((X - .7, -3.0, 2.9)), 27), place='show'),
     Shot('floor', 3, lambda t, u, c, P: nobody(t, u, c, P, 1), lambda t, u: (V((X - .3, 9.0, 4.6)), V((X - .5, -.5, 2.6)), 29), place='show'),
-    Shot('hair', 2.5, hair, lambda t, u: (V((X - .1, -1.7, 3.6)), V((X + .1, 9, 4.0)), 30), place='show'),
-    Shot('bunty', 1.3, shout, lambda t, u: (V((X - .5, 6.6, 7.2)), V((X - .6, -3.6, 3.0)), 27), [(n, 'बंटी', .2, 1.0) for n in ('moh1', 'moh2', 'moh3', 'moh4')], place='show'),
-    Shot('sit_hair', 2.2, lambda t, u, c, P: hair(t, u, c, P, 1), lambda t, u: (V((X - .1, .4, 3.7)), V((X + .15, 6, 3.7)), 36), [('bunty', 'बाल भी बैठा दूँ क्या', .55, 1.8)], place='show'),
+    Shot('hair', 2.5, hair, lambda t, u: (V((X - .1, -2.7, 5.3)), V((X + .1, 9, 5.0)), 30), place='show'),
+    Shot('bunty', 1.3, shout, lambda t, u: (V((X - 1.0, 8.4, 8.0)), V((X - 1.1, -3.0, 2.7)), 21), [(n, 'बंटी', .2, 1.0) for n in ('moh1', 'moh2', 'moh3', 'moh4')], place='show'),
+    Shot('sit_hair', 2.2, lambda t, u, c, P: hair(t, u, c, P, 1), lambda t, u: (V((X - .6, 7.6, 4.6)), V((X, 0, 4.15)), 42), [('bunty', 'बाल भी बैठा दूँ क्या', .55, 1.8)], place='show'),
 ]

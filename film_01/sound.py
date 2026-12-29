@@ -17,8 +17,13 @@ noise = lambda s: R.normal(0, 1, int(s * SR)).astype('f')
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 # ---- voices
 CAST = dict(kesariya=('rohan', -2, 1.0), tara=('priyamvada', .6, .94), bhairav=('pratham', -5, 1.12), rana=('pratham', -2.4, 1.0), bunty=('rohan', 3.2, .92), aapa=('priyamvada', -3, 1.1), pita=('pratham', .5, 1.05), moh1=('rohan', .5, 1), moh2=('pratham', 1.5, 1), moh3=('priyamvada', 2, 1), moh4=('rohan', 6, .95))
+LOADED = {}
 def say(who, text, slot, path):
-    v, p, sc = CAST[who]; raw = path + '.raw.wav'; subprocess.run([sys.executable, '-m', 'piper', '-m', os.path.join(VO, v + '.onnx'), '-f', raw, '--length-scale', str(sc)], input=text.encode(), check=True, capture_output=True)
+    v, p, sc = CAST[who]; raw = path + '.raw.wav'
+    if os.path.exists(path): w = wave.open(path); return np.frombuffer(w.readframes(w.getnframes()), 'i2').astype('f') / 32768   # delete v_*.wav to record again
+    from piper import PiperVoice, SynthesisConfig
+    if v not in LOADED: LOADED[v] = PiperVoice.load(os.path.join(VO, v + '.onnx'))
+    with wave.open(raw, 'wb') as f: LOADED[v].synthesize_wav(text, f, syn_config=SynthesisConfig(length_scale=sc))
     w = wave.open(raw); L = w.getnframes() / w.getframerate(); sp = min(1.45, max(1, L / (slot + .3))); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', raw, '-af', f'silenceremove=start_periods=1:start_threshold=-45dB,rubberband=pitch={2 ** (p / 12):.4f}:tempo={sp:.3f}:formant=shifted,highpass=f=80,acompressor=threshold=-20dB:ratio=3:makeup=2,loudnorm=I=-17:TP=-2,aresample=44100', '-ac', '1', path], check=True)
     w = wave.open(path); return np.frombuffer(w.readframes(w.getnframes()), 'i2').astype('f') / 32768
 duck = np.zeros(N, 'f'); k = 0; long_ = []

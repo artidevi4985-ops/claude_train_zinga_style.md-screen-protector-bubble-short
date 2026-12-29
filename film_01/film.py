@@ -18,7 +18,7 @@ def mouth(who, text, a, b, t):  # lip-sync weights without keyframes
     if v[i]: out['Vis_' + v[i]] = 1 - .45 * f
     return out
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('seq'); ap.add_argument('--out', default='frames'); ap.add_argument('--size', type=int, default=1920); ap.add_argument('--step', type=int, default=1); ap.add_argument('--samples', type=int, default=32); ap.add_argument('--frames', default=''); ap.add_argument('--engine', default='EEVEE'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('seq'); ap.add_argument('--out', default='frames'); ap.add_argument('--size', type=int, default=1920); ap.add_argument('--step', type=int, default=1); ap.add_argument('--samples', type=int, default=32); ap.add_argument('--frames', default=''); ap.add_argument('--engine', default='EEVEE'); ap.add_argument('--resume', action='store_true', help='leave frames that already exist'); a = ap.parse_args()
     t0 = time.time(); q = importlib.import_module('scenes.' + a.seq); people = cast.build(q.CAST, a.engine); s = bpy.context.scene; now = q.SHOTS[0].place; props = (q.build_set(now) if now else q.build_set()) or {}
     s.render.resolution_x, s.render.resolution_y = a.size, a.size * 9 // 16; s.render.fps = FPS; s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; os.makedirs(a.out, exist_ok=True)
     if a.engine == 'CYCLES': s.cycles.samples = a.samples; s.cycles.max_bounces = 3; s.cycles.transparent_max_bounces = 12
@@ -31,7 +31,7 @@ def main():
         shake = C.shake([h * FPS for h in sh.hits], .3, 6, FPS)
         for i in range(sh.n):
             fr = f0 + i
-            if fr < lo or fr > hi or (fr - 1) % a.step: continue
+            if fr < lo or fr > hi or (fr - 1) % a.step or (a.resume and os.path.exists(os.path.join(os.path.abspath(a.out), f'{a.seq}_{fr:05d}.png'))): continue
             if sh.place != now: clear_set(); now = sh.place; props = q.build_set(now) or {}; home = rec()
             t = i / FPS; talk = {}
             for who, text, x, y in sh.lines: talk.setdefault(who, {}).update(mouth(who, text, x, y, t))
