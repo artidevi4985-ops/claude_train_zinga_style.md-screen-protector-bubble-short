@@ -25,15 +25,17 @@ def main():
     else:
         try: s.eevee.taa_render_samples = a.samples
         except AttributeError: pass
+    rec = lambda: [(o, o.location.copy(), o.rotation_euler.copy(), o.hide_render) for o in bpy.data.objects if o.name.startswith(('Set', 'Prop')) and o.type != 'LIGHT']; home = rec()
     lo, hi = (int(x) for x in a.frames.split('-')) if a.frames else (1, 10 ** 9); f0 = 1; print('READY', round(time.time() - t0), 's', flush=True); done = 0
     for sh in q.SHOTS:
         shake = C.shake([h * FPS for h in sh.hits], .3, 6, FPS)
         for i in range(sh.n):
             fr = f0 + i
             if fr < lo or fr > hi or (fr - 1) % a.step: continue
-            if sh.place != now: clear_set(); now = sh.place; props = q.build_set(now) or {}
+            if sh.place != now: clear_set(); now = sh.place; props = q.build_set(now) or {}; home = rec()
             t = i / FPS; talk = {}
             for who, text, x, y in sh.lines: talk.setdefault(who, {}).update(mouth(who, text, x, y, t))
+            for o, l_, r_, hd in home: o.location, o.rotation_euler, o.hide_render = l_, r_, hd   # every frame starts from the built set, so frames can render in any order
             for h in people.values(): h.on = False; h.talk = talk.get(h.name, {})
             sh.act(t, i / max(1, sh.n - 1), people, props)
             for h in people.values():

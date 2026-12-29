@@ -41,7 +41,9 @@ def scrape(t, u, c, P):
     b = 1.0 * ease((t - 2.0) / .28); shake = .03 * math.sin(t * 60) * (2.0 < t < 2.35)
     for o, l in P['rows']: o.location = l + V((shake, -b, 0))
     crowd(c, t if t > 2 else 0, b, lambda n: 0, {'MouthLaugh': 0, 'EyesWide': .25, 'Blink': 1 if .95 < t < 1.08 else 0}); c['moh1'].on = True
-def standup(t, u, c, P): crowd(c, t, 1); sit(c['kesariya'], t, (SX(4), -.05, 0), 180, look=-20 * ease(t / .5), nod=3 + 4 * math.sin(t * 3), face={'BrowSad': .8, 'BrowUp': .4, 'MouthLaugh': .15})
+def standup(t, u, c, P):
+    for o, l in P['rows']: o.location = l + V((0, -1, 0))
+    crowd(c, t, 1); sit(c['kesariya'], t, (SX(4), -.05, 0), 180, look=-20 * ease(t / .5), nod=3 + 4 * math.sin(t * 3), face={'BrowSad': .8, 'BrowUp': .4, 'MouthLaugh': .15})
 def nahi(t, u, c, P):
     for o, l in P['rows']: o.location = l + V((0, -1, 0))
     y = ease((t - .35) / .2) * (1 - ease((t - 1.6) / .5))

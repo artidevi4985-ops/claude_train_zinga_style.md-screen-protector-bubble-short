@@ -71,7 +71,7 @@ def s6(t, u, c, P):  # Bunty tears both tickets
     P['tk'].location = hand(h, 'L') + V((0, 0, .22)); P['tk2'].location = hand(h, 'R') + V((0, 0, .22)); P['tk'].rotation_euler = (0, .35 * r, .5); P['tk2'].rotation_euler = (0, -.35 * r, .5)
 def s7(t, u, c, P):  # Tara swings under the rail and hooks the stick between his feet
     h, g = c['tara'], c['gunda3']; bar = V((-1.5, -13.2, BZ + 2.15)); hit = 2.6
-    for s in (-1, 1): P['dl' if s < 0 else 'dr'].rotation_euler = (0, 0, -s * 1.9)
+    for s in (-1, 1): P['dl' if s < 0 else 'dr'].rotation_euler = (0, 0, s * 1.9)
     if t < 1.4: put(h, 'Run', (t * 1.1) % 1, at=(-1.5, -15.0 + 1.2 * ease(t / 1.4) , BZ), yaw=180, face=MAD)
     elif t < 3.4:
         q = (t - 1.4) / 2.0; a = math.radians(-20 + 115 * math.sin(q * math.pi) * (1 if q < .5 else 1)); an = 105 * math.sin(q * math.pi); R = Euler((math.radians(-an), 0, 0)).to_matrix(); loc = bar - R @ V((0, -.35, 5.6)); put(h, 'Jump', .5, at=loc, tilt=(-an, 0, 0), yaw=0, spaceL='root', spaceR='root', hips=(0, 0, 0), curl=.95, armL=((.55, -.37, 5.9), (1, .3, 0)), armR=((-.55, -.37, 5.9), (-1, .3, 0)), legL=((.3, -.55 - .6 * math.sin(q * math.pi), 1.0), (.2, -1, 0), (30, 0, 0)), legR=((-.3, -.45 - .6 * math.sin(q * math.pi), .8), (-.2, -1, 0), (30, 0, 0)), face=MAD)
@@ -83,7 +83,7 @@ def s7(t, u, c, P):  # Tara swings under the rail and hooks the stick between hi
         P['s1'].location = gx + V((.2, .3, .18)); P['s1'].rotation_euler = (1.5, 0, .2); P['s2'].location = gx + V((.6, 2.2, .18)); P['s2'].rotation_euler = (1.5, 0, .2)
 def s8(t, u, c, P):  # the fourth man: both palms on the door
     h, g, g3 = c['tara'], c['gunda4'], c['gunda3']; cl = ease((t - 4.0) / .55); X = 4.2
-    P['dl'].rotation_euler = (0, 0, 1.9 * (1 - cl)); P['dr'].rotation_euler = (0, 0, -1.9 * (1 - cl)); j = math.exp(-7 * max(0, t - 4.5)) * .05 * (t > 4.5) * math.sin(t * 50) + sum(math.exp(-9 * (t - b)) * .06 * math.sin((t - b) * 45) for b in (6.6, 7.3) if t > b)
+    P['dl'].rotation_euler = (0, 0, -1.9 * (1 - cl)); P['dr'].rotation_euler = (0, 0, 1.9 * (1 - cl)); j = math.exp(-7 * max(0, t - 4.5)) * .05 * (t > 4.5) * math.sin(t * 50) + sum(math.exp(-9 * (t - b)) * .06 * math.sin((t - b) * 45) for b in (6.6, 7.3) if t > b)
     for n in ('dl', 'dr'): P[n].location.y = -18.0 + j
     back = ease((t - 2.4) / .9); y = -14.9 - 1.75 * ease((t - 2.2) / 1.6)
     if cl < .98: guard(g, t, (X - .6, -16.6 - 2.6 * back, BZ), 180 if t > 1 else 175, face=MAD if back < .2 else {'EyesWide': 1, 'BrowUp': 1}); guard(g3, t + 1, (X + .9, -17.6 - 1.6 * back, BZ), 180, face={'EyesSad': .6, 'BrowSad': .7})
