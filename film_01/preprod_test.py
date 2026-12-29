@@ -19,6 +19,7 @@ elif what == 'cams':
     E.rooftop_city(); src = C.impact_time(48, 16)
     for f in range(48): h.pose('Fight', .1 + src[f] / 48 * .5, f + 1)
     for nm, fr in (('B_orbit', (1, 24, 48)), ('C_closeup', (24,)), ('D_impact', (8, 18, 40))):
+        if pick and nm not in pick: continue
         if nm[0] == 'B': C.combat_orbit(1, 48, hits=[17])
         elif nm[0] == 'C': s.frame_set(24); C.close_up(1, 48, lambda f, p=head(): p)
         else: C.impact_punch(1, 48, 17, (4, -13, 3.2), (.6, 0, 3.6))

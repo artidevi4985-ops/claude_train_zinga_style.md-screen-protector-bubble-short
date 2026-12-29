@@ -46,11 +46,13 @@ def rooftop_city(seed=4):
     for q in (-1, 1): cyl((13.5 + q, 13.5, 0), (13.5 + q, 13.5, 2.4), .13, dark)
     cyl((13.5, 13.5, 2.4), (13.5, 13.5, 5.6), 1.7, tank, 32); box((-14, 6, 2), (3.6, 4, 4), wall); box((-12.15, 6, 1.6), (.12, 1.6, 3.2), mat('Door', (.35, .06, .05)))
     win = [mat('Win_Warm', (1, .62, .22), .5, 0, 2.2), mat('Win_Cool', (.35, .7, 1), .5, 0, 1.6)]; bl = [mat('Tower%d' % i, c, .9) for i, c in enumerate(((.035, .04, .09), (.05, .045, .11), (.03, .055, .1)))]
-    for i in range(34):
-        x = -52 + i * 3.2 + R.uniform(-1, 1); y = R.uniform(30, 52); w = R.uniform(4, 7); h = R.uniform(9, 26); box((x, y, h / 2 - 9), (w, 4, h), R.choice(bl), 0, 0); n = int(w / 1.1); m_ = R.choice(win)
-        for a in range(n):
-            for b in range(int(h / 1.7)):
-                if R.random() < .4: box((x - w / 2 + .8 + a * 1.05, y - 2.03, b * 1.7 - 8), (.5, .05, .8), m_, 0, 0)
+    for side in range(4):  # skyline on every side, so orbit shots never see an empty horizon
+        q = math.radians(90 * side); at = lambda x, y: (x * math.cos(q) - y * math.sin(q), x * math.sin(q) + y * math.cos(q))
+        for i in range(34 if side == 0 else 20):
+            x = (-52 + i * 3.2 if side == 0 else -48 + i * 5) + R.uniform(-1, 1); y = R.uniform(30, 52); w = R.uniform(4, 7); h = R.uniform(9, 26); box((*at(x, y), h / 2 - 9), (w, 4, h), R.choice(bl), 90 * side, 0); m_ = R.choice(win)
+            for a in range(int(w / 1.1)):
+                for b in range(int(h / 1.7)):
+                    if b * 1.7 - 8 > -2 and R.random() < (.4 if side == 0 else .28): box((*at(x - w / 2 + .8 + a * 1.05, y - 2.03), b * 1.7 - 8), (.5, .05, .8), m_, 90 * side, 0)
     for x, c, n in ((-7, (1, .05, .5), 'Neon_Pink'), (6.5, (0, .75, 1), 'Neon_Cyan')): box((x, 15.5, 4.4), (5, .16, .22), mat(n, c, .4, 0, 14), 0, .05); box((x, 15.5, 3.6), (3.2, .16, .22), mat(n, c, .4, 0, 14), 0, .05); [cyl((x + q, 15.75, 1.6), (x + q, 15.75, 4.5), .06, dark) for q in (-1.5, 1.5)]; light(n, (x * 1.3, 11, 4.5), 700, c, 4, aim=(0, 0, 2))
     world((.01, .014, .05), (.12, .07, .2), .7); three_point((900, (.78, .86, 1)), (170, (.45, .5, 1)), (1000, (1, .3, .7)))
 def villain_base():
