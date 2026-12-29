@@ -209,7 +209,8 @@ def onhead(a, e, lift): return HEAD_C + V((math.sin(a) * math.cos(e), -math.cos(
 BASE = dict(hiH=.17, loH=.15, tilt=.14, arc=0, lx=0, ly=.0, ir=.165, brow=0, bang=.36, barc=.05, w=.27, op=0, cv=.08, side=.045, teeth=0, tear=0)
 KEYS = {'Blink': dict(hiH=-.14), 'EyesHappy': dict(hiH=.004, loH=.0, arc=.13, tilt=0), 'EyesWide': dict(hiH=.27, loH=.21, tilt=.03, ir=.135), 'EyesAngry': dict(hiH=.125, loH=.12, tilt=.13), 'EyesSad': dict(hiH=.05, loH=.05, arc=-.03, tilt=-.1), 'EyesSqueeze': dict(hiH=.004, loH=0, arc=.03, tilt=.13), 'LookL': dict(lx=.08), 'LookR': dict(lx=-.08), 'LookDown': dict(ly=-.05),
         'BrowUp': dict(brow=.11, bang=.04, barc=.09), 'BrowAngry': dict(brow=-.05, bang=.52, barc=.02), 'BrowSad': dict(brow=.04, bang=-.42, barc=.03),
-        'MouthNeutral': dict(cv=.0, side=0, w=.17), 'MouthFrown': dict(cv=-.17, side=0, w=.17), 'MouthLaugh': dict(w=.34, op=.36, cv=.15, side=0, teeth=1), 'MouthTalk': dict(w=.2, op=.18, cv=.09, side=0, teeth=1), 'MouthShout': dict(w=.33, op=.46, cv=-.06, side=0, teeth=1), 'Tear': dict(tear=1)}
+        'MouthNeutral': dict(cv=.0, side=0, w=.17), 'MouthFrown': dict(cv=-.17, side=0, w=.17), 'MouthLaugh': dict(w=.34, op=.36, cv=.15, side=0, teeth=1), 'MouthTalk': dict(w=.2, op=.18, cv=.09, side=0, teeth=1), 'MouthShout': dict(w=.33, op=.46, cv=-.06, side=0, teeth=1), 'Tear': dict(tear=1),
+        'Vis_A': dict(w=.22, op=.36, cv=.03, side=0, teeth=1), 'Vis_E': dict(w=.27, op=.15, cv=.07, side=0, teeth=1), 'Vis_I': dict(w=.3, op=.08, cv=.08, side=0, teeth=1), 'Vis_O': dict(w=.12, op=.3, cv=0, side=0), 'Vis_U': dict(w=.075, op=.15, cv=0, side=0), 'Vis_MBP': dict(w=.17, op=0, cv=.01, side=0), 'Vis_FV': dict(w=.2, op=.07, cv=.03, side=0, teeth=1)}
 def face(p):  # returns {part: [points]}, same topology for every p
     R = {}
     for s, k in ((1, 'L'), (-1, 'R')):
