@@ -10,7 +10,7 @@ def mix(a, b, t): return tuple(p + (q - p) * t for p, q in zip(a, b))
 class Shot:
     """act(t, u, cast, props): called for every frame with t seconds into the shot and u = 0..1; poses everyone it needs.
     cam(t, u): returns (position, aim, lens[, roll]). lines: [(who, text, start, end)] in shot seconds."""
-    def __init__(s, name, secs, act, cam, lines=(), hits=(), fstop=None, focus=None, place=None): s.place = place; s.name, s.secs, s.act, s.cam, s.lines, s.hits, s.fstop, s.focus = name, secs, act, cam, lines, hits, fstop, focus; s.n = round(secs * FPS)
+    def __init__(s, name, secs, act, cam, lines=(), hits=(), fstop=None, focus=None, place=None, look=None): s.place = place; s.look = look; s.name, s.secs, s.act, s.cam, s.lines, s.hits, s.fstop, s.focus = name, secs, act, cam, lines, hits, fstop, focus; s.n = round(secs * FPS)
 def mouth(who, text, a, b, t):  # lip-sync weights without keyframes
     import master_rig
     if not a <= t < b: return {}
@@ -40,9 +40,16 @@ def main():
                 for o in h.ns['PARTS']: o.hide_render = not h.on
             cam = sh.cam(t, i / max(1, sh.n - 1)); c = C.camera(cam[2]); C.look(c, *C.with_shake(cam[0], cam[1], shake(i)), roll=cam[3] if len(cam) > 3 else 0); d = c.data.dof; d.use_dof = bool(sh.fstop)
             if sh.fstop: d.aperture_fstop = sh.fstop; d.focus_distance = sh.focus(t) if sh.focus else (V(cam[1]) - V(cam[0])).length
-            s.frame_current = fr; s.render.filepath = os.path.join(os.path.abspath(a.out), f'{a.seq}_{fr:05d}.png'); bpy.ops.render.render(write_still=True); done += 1
+            s.frame_current = fr; s.render.filepath = os.path.join(os.path.abspath(a.out), f'{a.seq}_{fr:05d}.png'); bpy.ops.render.render(write_still=True); done += 1; sh.look == 'old' and old_film(s.render.filepath, fr)
         f0 += sh.n
     print('DONE', done, 'frames', round(time.time() - t0), 's; sequence length', f0 - 1)
+def old_film(path, fr):
+    """Old home movie: sepia, grain, flicker, scratches, dark round edges, rounded gate. Works on the saved picture."""
+    import numpy as np
+    im = bpy.data.images.load(path, check_existing=False); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); a = a.reshape(h, w, 4); R = np.random.default_rng(fr); g = a[..., :3] @ np.array([.3, .59, .11], 'f'); g = np.clip((g - .5) * 1.12 + .54, 0, 1) * (1 + .05 * math.sin(fr * 1.7) + R.uniform(-.03, .03))
+    n = R.normal(0, .045, (h // 2 + 1, w // 2 + 1)).repeat(2, 0).repeat(2, 1)[:h, :w]; y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]; v = np.clip(1.25 - .75 * (x * x * .8 + y * y * .8) ** 1.3, 0, 1); g = (g + n) * v
+    for _ in range(R.integers(0, 3)): c = R.integers(0, w - 2); g[:, c:c + max(1, w // 900)] += .22
+    e = np.maximum(np.abs(x) - .9, 0) ** 2 / .0064 + np.maximum(np.abs(y) - .86, 0) ** 2 / .0144; g = np.clip(g, 0, 1) * (e < 1); a[..., :3] = np.stack([g ** .82 * 1.0, g ** .98 * .84, g ** 1.2 * .58], -1); im.pixels.foreach_set(np.clip(a, 0, 1).ravel()); im.save(); bpy.data.images.remove(im)
 def clear_set():
     for o in list(bpy.data.objects):
         if o.type == 'LIGHT' or o.name.startswith(('Set', 'Prop')): bpy.data.objects.remove(o)
