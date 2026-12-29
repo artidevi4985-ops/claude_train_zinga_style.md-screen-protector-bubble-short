@@ -8,10 +8,10 @@ def cap_hair(N, front=.75, side=.12, lumps=(), thick=.055, name='Hair', m='hair'
     C, R = N['HEAD_C'], N['HEAD_R']; c = N['Clay'](); c.bm.verts.ensure_lookup_table(); c.ell(C, (R + thick,) * 3); o = c.done(name, m, .035, 2)
     test = keep or (lambda q: q.z > side - front * q.y * (1 if q.y < 0 else .8) * (1 if q.y < 0 else 1)); N['cut'](o, lambda p: not test((p - C) / (R + thick))); N['tidy'](o, 6); N['cavity'](o, .6); N['rigid'](o, 'head')
     if lumps: blob(N, [(C + V(a) * R, [q * R for q in r]) for a, r in lumps], name + '_Lumps', m, 'head')
-def blob(N, parts, name, m, bone, voxel=.03, k=.8):
+def blob(N, parts, name, m, bone, voxel=.03, k=.8, smooth=3):
     c = N['Clay']()
     for p in parts: c.cap(V(p[0]), V(p[1]), p[2], p[3], max(9, int((V(p[1]) - V(p[0])).length / min(p[2], p[3]) * 1.6))) if len(p) == 4 else c.ell(V(p[0]), p[1])
-    o = c.done(name, m, voxel, 3); N['cavity'](o, k); return N['rigid'](o, bone)
+    o = c.done(name, m, voxel, smooth); N['cavity'](o, k); return N['rigid'](o, bone)
 def on(N, a, e, l=0): return N['onhead'](a, e, l)
 def stache(N, w=.34, e=-.2, r=.055, droop=.08, curl=0): blob(N, [q for s in (1, -1) for q in ((on(N, s * .03, e, .03), on(N, s * w * .6, e - droop * .4, .03), r, r * .85), (on(N, s * w * .6, e - droop * .4, .03), on(N, s * w, e - droop + curl, .03), r * .85, r * .3))], 'Moustache', 'hair', 'head', .016)
 def mesh(N, verts, faces, name, m):
@@ -34,10 +34,12 @@ def buttons(N, m='gold', y=-.62, zs=(3.0, 3.35, 3.7, 4.0)): return blob(N, [((0,
 def front(N, z):  # outermost point of the shirt at the middle of the chest
     return min((v.co.y for v in N['ganji'].data.vertices if abs(v.co.x) < .08 and abs(v.co.z - z) < .06), default=-.5)
 
-def x_tara(N):
-    C, R = N['HEAD_C'], N['HEAD_R']; cap_hair(N, .72, .02, [((.38, -.62, .78), (.42, .2, .2)), ((-.3, -.62, .8), (.42, .2, .18)), ((.86, -.42, .3), (.14, .2, .42)), ((-.86, -.42, .3), (.14, .2, .42))])
-    b = C + V((0, .75, .42)); torus(N, b, .13, .05, (0, .8, .35), 'Hair_Tie', 'gold', 'head'); blob(N, [(b, b + V((.2, .35, .12)), .12, .25), (b + V((.2, .35, .12)), b + V((.6, .5, -.4)), .25, .26), (b + V((.6, .5, -.4)), b + V((.72, .4, -1.2)), .26, .05)], 'Ponytail', 'hair', 'head')
-    [blob(N, [(on(N, s * 1.5, -.28, .03), (.05, .05, .09))], 'Earring', 'gold', 'head', .012) for s in (1, -1)]; collar(N, 'cloth2', .33, 4.48, .16); blob(N, [((0, front(N, z) - .005, z), (0, front(N, z + .1) - .005, z + .1), .022, .022) for z in [2.65 + i * .1 for i in range(16)]], 'Zip', 'gold', 'chest', .012)
+def x_tara(N):  # long golden waves, hoops, zip jacket with a gold belt
+    C, R = N['HEAD_C'], N['HEAD_R']; cap_hair(N, .72, .02, [((.4, -.6, .78), (.44, .22, .24)), ((-.28, -.62, .82), (.46, .22, .22)), ((.1, -.2, 1.0), (.6, .6, .2))]); H = lambda x, y, z: C + V((x, y, z)) * R; L = []
+    for x, y, z, w in ((-.9, .5, -1.25, .3), (-.5, .92, -1.55, .33), (0, 1.05, -1.7, .35), (.5, .92, -1.55, .33), (.9, .5, -1.25, .3)):   # wavy back hair
+        P = [H(x * .75, y * .72, .55), H(x * 1.12, y * 1.0, -.05), H(x * .98, y * 1.08, -.65), H(x * 1.2, y * 1.2, z + .3), H(x * 1.02, y * 1.12, z)]; Q = [w * .8, w, w * .92, w * .78, .05]; L += [(P[i], P[i + 1], Q[i], Q[i + 1]) for i in range(4)]
+    blob(N, L, 'Long_Hair', 'hair', 'head', .03, .5, 12); blob(N, [q for s in (1, -1) for q in ((H(s * .62, -.62, .66), H(s * 1.0, -.38, .2), .17, .17), (H(s * 1.0, -.38, .2), H(s * 1.02, -.2, -.35), .17, .13), (H(s * 1.02, -.2, -.35), H(s * 1.14, -.24, -.8), .13, .03))], 'Side_Locks', 'hair', 'head', .025, .5, 8)
+    [torus(N, on(N, s * 1.42, -.42, .1), .11, .025, (1, .3, 0), 'Hoop', 'gold', 'head') for s in (1, -1)]; collar(N, 'cloth2', .35, 4.46, .16); z0 = 2.95; blob(N, [((0, front(N, z) - .005, z), (0, front(N, z + .1) - .005, z + .1), .022, .022) for z in [z0 + i * .1 for i in range(13)]], 'Zip', 'gold', 'chest', .012)
 def x_bhairav(N):
     cap_hair(N, .8, .1, [((.3, -.35, .9), (.3, .6, .14)), ((-.3, -.35, .9), (.3, .6, .14)), ((.9, .1, .1), (.13, .3, .4)), ((-.9, .1, .1), (.13, .3, .4))]); stache(N, .52, -.17, .075, .05, .13); blob(N, [(on(N, s * .1 * i, -.62 + .02 * i, .0), (.08, .07, .13)) for i in range(4) for s in (1, -1)], 'Beard', 'hair', 'head', .02)
     skirt(N, 1.15, .8, 1.04, open_front=3); collar(N, 'cloth2', .38, 4.5, .24); buttons(N, zs=(2.85, 3.2, 3.55, 3.9)); W, d, F = (N['J']['R'][k] for k in 'WdF'); g = W + d * .5 + N['J']['R']['O'] * -.1
@@ -61,7 +63,7 @@ def x_gunda(col):
     return f
 K = (.95, .235, .006); GS = ((.16, .2, .05), (.33, .11, .04), (.05, .16, .22), (.3, .07, .12)); GC = ((.6, .04, .03), (.75, .5, .05), (.7, .7, .7), (.05, .3, .15))
 CAST = {'kesariya': {},
-    'tara': dict(skin=(.015, .42, .47), top=(.62, .025, .16), pants=(.025, .035, .1), shoe=(.8, .8, .82), iris=(.75, .3, .02), hair=(.045, .012, .03), cloth2=(.95, .55, .05), bulk=.66, wide=.7, legs=.74, muscle=.45, height=.95, shirt=1, sleeve=1.05, lash=1.9, browk=.62, face=dict(hiH=.225, loH=.17, ir=.18, w=.23, bang=.24), extra=x_tara),
+    'tara': dict(skin=(.015, .42, .47), top=(.62, .025, .16), pants=(.025, .035, .1), shoe=(.8, .8, .82), iris=(.75, .3, .02), hair=(.86, .5, .1), cloth2=(.95, .55, .05), curvy=1, bulk=.78, wide=.76, legs=.86, muscle=.1, soft=45, height=.95, shirt=1, sleeve=1.35, lash=2.1, browk=.58, face=dict(hiH=.235, loH=.17, ir=.185, w=.235, bang=.2), extra=x_tara),
     'bhairav': dict(skin=(.27, .03, .15), top=(.02, .018, .03), pants=(.05, .02, .045), shoe=(.09, .035, .02), iris=(.85, .4, .01), hair=(.22, .22, .24), cloth2=(.6, .33, .05), bulk=1.12, wide=1.06, belly=.82, muscle=.6, height=1.2, shirt=1, sleeve=1.85, browk=1.5, face=dict(hiH=.125, loH=.12, ir=.13, bang=.55, w=.24, cv=-.03, side=.05), extra=x_bhairav),
     'rana': dict(skin=(.12, .19, .29), top=(.03, .035, .045), pants=(.045, .045, .055), shoe=(.05, .05, .06), iris=(.15, .8, .45), hair=(.02, .02, .025), bulk=.94, wide=.98, legs=.85, height=1.08, shirt=0, glove='R', browk=1.1, face=dict(hiH=.12, loH=.12, ir=.12, bang=.45, cv=0, side=0, w=.2), extra=x_rana),
     'bunty': dict(skin=(.93, .6, .025), top=(.75, .05, .03), pants=(.04, .11, .3), shoe=(.85, .85, .85), iris=(.12, .42, .06), hair=(.09, .03, .015), cloth2=(1, .78, .3), bulk=.66, wide=.7, belly=.6, legs=.82, soft=50, muscle=.3, height=.84, shirt=1, sleeve=.62, browk=.9, face=dict(hiH=.25, loH=.2, ir=.15, tilt=.02, bang=-.05, barc=.1, w=.32, cv=.12, side=.03), extra=x_bunty),

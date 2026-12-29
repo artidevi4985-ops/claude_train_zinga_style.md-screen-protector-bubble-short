@@ -90,15 +90,17 @@ for s, k in ((1, 'L'), (-1, 'R')):
 FING = [(.215, .10), (.072, .03), (-.07, -.04), (-.205, -.12)]; FL = (.18, .14, .115)
 
 # ---------------------------------------------------------------- body
-BULK = CF('bulk', 1.0); c = Clay()
+BULK = CF('bulk', 1.0); CURVY = CF('curvy', 0); c = Clay()   # curvy: soft plus-size figure, no muscle shapes
 c.ell((0, .03, 3.72), (.72, .46, .68)); c.ell((0, 0, 3.05), (.54, .37, .55)); c.ell((0, 0, 2.62), (.52, .38, .35)); c.cap((0, .06, 4.3), (0, 0, 4.8), .29, .25)
 for s, k in ((1, 'L'), (-1, 'R')):
     j = J[k]; S_, E_, W_, d, F, O = (j[n] for n in ('S', 'E', 'W', 'd', 'F', 'O')); ax = (F, O, d); P = lambda b, l, f=0, o=0: b + d * l + F * f + O * o
-    c.ell((s * .35, -.27, 3.93), (.42, .27, .31)); c.ell((s * .56, .1, 3.62), (.3, .33, .58)); c.cap((s * .13, .1, 4.62), (s * .78, .05, 4.3), .22, .2); c.cap((s * .1, -.16, 4.3), (s * .8, -.08, 4.36), .07, .09); c.cap((s * .17, -.06, 4.75), (s * .07, -.17, 4.3), .1, .07); c.ell((0, -.05, 4.2), (.45, .24, .22))
-    c.cap(S_, E_, .27, .22)
-    c.ell(P(S_, .17, .16, .05), (.2, .25, .46), ax); c.ell(P(S_, .2, .0, .13), (.23, .23, .5), ax); c.ell(P(S_, .15, -.17, .05), (.2, .25, .43), ax)   # three heads of the deltoid
-    c.ell(P(S_, .6, .17, -.03), (.22, .23, .36), ax); c.ell(P(S_, .5, -.17, -.05), (.2, .22, .43), ax); c.ell(P(S_, .56, -.2, .08), (.15, .16, .34), ax); c.ell(P(S_, .76, .02, .14), (.13, .13, .27), ax)
-    c.cap(E_, W_, .21, .17); c.ell(P(E_, .14, .1, .1), (.18, .17, .4), ax); c.ell(P(E_, .28, -.08, .07), (.18, .17, .38), ax); c.ell(P(E_, .27, .03, -.1), (.21, .16, .38), ax)
+    if not CURVY: c.ell((s * .35, -.27, 3.93), (.42, .27, .31)); c.ell((s * .56, .1, 3.62), (.3, .33, .58)); c.cap((s * .13, .1, 4.62), (s * .78, .05, 4.3), .22, .2); c.cap((s * .1, -.16, 4.3), (s * .8, -.08, 4.36), .07, .09); c.cap((s * .17, -.06, 4.75), (s * .07, -.17, 4.3), .1, .07); c.ell((0, -.05, 4.2), (.45, .24, .22))
+    if CURVY: c.cap(S_, E_, .36, .3); c.cap(E_, W_, .3, .17); c.ell(P(E_, .25), (.29, .28, .4), ax)   # soft arms
+    else:
+        c.cap(S_, E_, .27, .22)
+        c.ell(P(S_, .17, .16, .05), (.2, .25, .46), ax); c.ell(P(S_, .2, .0, .13), (.23, .23, .5), ax); c.ell(P(S_, .15, -.17, .05), (.2, .25, .43), ax)   # three heads of the deltoid
+        c.ell(P(S_, .6, .17, -.03), (.22, .23, .36), ax); c.ell(P(S_, .5, -.17, -.05), (.2, .22, .43), ax); c.ell(P(S_, .56, -.2, .08), (.15, .16, .34), ax); c.ell(P(S_, .76, .02, .14), (.13, .13, .27), ax)
+        c.cap(E_, W_, .21, .17); c.ell(P(E_, .14, .1, .1), (.18, .17, .4), ax); c.ell(P(E_, .28, -.08, .07), (.18, .17, .38), ax); c.ell(P(E_, .27, .03, -.1), (.21, .16, .38), ax)
     c.ell(P(W_, .22), (.27, .15, .27), ax); c.ell(P(W_, .15, .17, -.04), (.14, .12, .19), ax)
     j['f'] = []
     for w, fan in FING:
@@ -121,13 +123,16 @@ if CF('glove'):
 
 # ganji (plain, no logo): the torso, inflated and trimmed to a tank-top cut
 c = Clay(); g = .05
-c.ell((0, .03, 3.72), (.72 + g, .46 + g, .68 + g)); c.ell((0, 0, 3.05), (.58 + g, .41 + g, .55)); c.ell((0, 0, 2.72), (.68, .52, .42)); c.ell((0, -.2, 3.88), (.74, .37, .36))
-for s in (1, -1): c.ell((s * .34, -.26, 3.93), (.42 + g, .27 + g, .31 + g)); c.ell((s * .56, .1, 3.62), (.3 + g, .33 + g, .56 + g)); c.cap((s * .56, .05, 3.68), (s * .3, 0, 2.7), .39, .37); c.cap((s * .13, .1, 4.6), (s * .74, .05, 4.27), .2 + g, .2 + g); c.cap((s * .1, -.2, 4.34), (s * .8, -.08, 4.36), .085 + g, .1 + g)
+if CURVY:
+    c.ell((0, .05, 3.8), (.8, .56, .62)); c.ell((0, .02, 3.3), (.86, .64, .5)); c.ell((0, -.06, 3.0), (1.02, .76, .44)); c.ell((0, .06, 2.66), (1.22, .84, .44)); c.ell((0, -.34, 3.74), (.84, .46, .4))
+    for s in (1, -1): c.ell((s * .4, -.33, 3.76), (.48, .42, .4)); c.cap((s * .13, .1, 4.6), (s * .78, .05, 4.2), .27, .34)
+else: c.ell((0, .03, 3.72), (.72 + g, .46 + g, .68 + g)); c.ell((0, 0, 3.05), (.58 + g, .41 + g, .55)); c.ell((0, 0, 2.72), (.68, .52, .42)); c.ell((0, -.2, 3.88), (.74, .37, .36))
+for s in (() if CURVY else (1, -1)): c.ell((s * .34, -.26, 3.93), (.42 + g, .27 + g, .31 + g)); c.ell((s * .56, .1, 3.62), (.3 + g, .33 + g, .56 + g)); c.cap((s * .56, .05, 3.68), (s * .3, 0, 2.7), .39, .37); c.cap((s * .13, .1, 4.6), (s * .74, .05, 4.27), .2 + g, .2 + g); c.cap((s * .1, -.2, 4.34), (s * .8, -.08, 4.36), .085 + g, .1 + g)
 if CF('belly'): c.ell((0, -.16, 3.05), (CF('belly') / BULK, CF('belly') * .85 / BULK, .62))
 ganji = c.done('Kesariya_Ganji', 'ganji', .03, 6)
-xa = (lambda z: 1.02 * WIDE) if CF('shirt') else lambda z: .6 * WIDE + .5 * max(0, (4.0 - z) / .42) ** 1.6
+xa = (lambda z: 1.02 * WIDE + (.8 * ss(3.6, 3.2, z) if CURVY else 0)) if CF('shirt') else lambda z: .6 * WIDE + .5 * max(0, (4.0 - z) / .42) ** 1.6
 zn = lambda x, y: (4.06 if y < 0 else 4.32) + .6 * (abs(x) / .43 / WIDE) ** 3 + (.34 if CF('shirt') else 0)
-folds(ganji, lambda p: ((.045 * ss(3.75, 2.8, p.z) + .008), V((p.x * .8 + p.z * .6, p.y * .8, p.z * 2.9 + p.x * 1.7))))
+folds(ganji, lambda p: ((.045 * (.35 if CURVY else 1) * ss(3.75, 2.8, p.z) + .008), V((p.x * .8 + p.z * .6, p.y * .8, p.z * 2.9 + p.x * 1.7))))
 cut(ganji, lambda p: p.z < 2.58 or p.z > zn(p.x, p.y) or abs(p.x) > xa(p.z)); tidy(ganji); cavity(ganji, .45 if CF('shirt') else .8, 3)
 for m_, kw in (('SMOOTH', dict(factor=.5, iterations=CF('soft', 26) if CF('shirt') else 3)), ('SOLIDIFY', dict(thickness=.035, offset=1))):
     bpy.context.view_layer.objects.active = ganji; q = ganji.modifiers.new('m', m_); [setattr(q, a, b) for a, b in kw.items()]; bpy.ops.object.modifier_apply(modifier='m')
@@ -136,6 +141,7 @@ ganji.data.shade_smooth()
 BULK = CF('legs', 1.0)
 # jogger pants with ribbed cuffs
 c = Clay(); c.ell((0, .01, 2.6), (.6, .44, .38))
+if CURVY: c.ell((0, .06, 2.45), (1.06, .74, .48)); [c.cap((s * .42, .02, 2.3), (s * .52, -.04, 1.55), .64, .48) for s in (1, -1)]
 for s, k in ((1, 'L'), (-1, 'R')):
     j = J[k]; kn = j['knee']; c.cap((s * .29, .01, 2.5), (s * .43, -.03, 1.95), .4, .42); c.cap((s * .43, -.03, 1.95), kn, .42, .42); c.cap(kn, (s * .59, .02, 1.25), .42, .43); c.ell((s * .6, .02, 1.17), (.47, .46, .25)); c.cap((s * .6, .03, 1.0), (s * .605, .03, .86), .245, .235, 4)
 pants = c.done('Kesariya_Joggers', 'pants', .03, 4)
@@ -214,7 +220,7 @@ def near(p):  # the ganji copies the skin under it, so it cannot slide through i
     return out
 setw(ganji, near); bind(ganji)
 for o, k in shoes: setw(o, lambda p, k=k: (lambda q: {'toe.' + k: q, 'foot.' + k: 1 - q})(ss(-.3, -.55, p.y))); bind(o)
-cut(body, lambda p: (abs(p.x) < .9 and 2.4 < p.z < 3.45) or (abs(p.x) < 1.05 and (.88) < p.z <= 2.4) or (CF('shirt') and abs(p.x) < .5 * WIDE and 2.4 < p.z < 4.35))  # skin hidden under the clothes
+cut(body, lambda p: (abs(p.x) < .9 and 2.4 < p.z < 3.45) or (abs(p.x) < 1.15 and (.88) < p.z <= 2.4) or (CF('shirt') and abs(p.x) < .5 * WIDE and 2.4 < p.z < 4.35))  # skin hidden under the clothes
 for o in (body, ganji, pants): o.modifiers[-1].use_deform_preserve_volume = True
 for o, n, f in ((body, 6, .4), (pants, 8, .5)): q = o.modifiers.new('Soften', 'CORRECTIVE_SMOOTH'); q.iterations = n; q.factor = f; q.use_only_smooth = False; q.rest_source = 'ORCO'
 for o in (body, ganji, pants): outline(o)
