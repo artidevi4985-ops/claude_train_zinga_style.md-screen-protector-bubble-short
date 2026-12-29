@@ -21,7 +21,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('seq'); ap.add_argument('--out', default='frames'); ap.add_argument('--size', type=int, default=1920); ap.add_argument('--step', type=int, default=1); ap.add_argument('--samples', type=int, default=32); ap.add_argument('--frames', default=''); ap.add_argument('--engine', default='EEVEE'); a = ap.parse_args()
     t0 = time.time(); q = importlib.import_module('scenes.' + a.seq); people = cast.build(q.CAST, a.engine); s = bpy.context.scene; now = q.SHOTS[0].place; props = (q.build_set(now) if now else q.build_set()) or {}
     s.render.resolution_x, s.render.resolution_y = a.size, a.size * 9 // 16; s.render.fps = FPS; s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; os.makedirs(a.out, exist_ok=True)
-    if a.engine == 'CYCLES': s.cycles.samples = a.samples; s.cycles.max_bounces = 3
+    if a.engine == 'CYCLES': s.cycles.samples = a.samples; s.cycles.max_bounces = 3; s.cycles.transparent_max_bounces = 12
     else:
         try: s.eevee.taa_render_samples = a.samples
         except AttributeError: pass

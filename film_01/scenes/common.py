@@ -15,12 +15,17 @@ def key(P):
 def deed(P):   # envelope, and the unfolded lease with the trust seal
     pa = E.mat('Paper_Old', (.82, .66, .4), .85); ink = E.mat('Paper_Ink', (.1, .06, .05), .8); red = E.mat('Seal_Red', (.7, .04, .03), .5); group(P, 'env', [E.box((0, 0, 0), (1.05, .05, .7), pa, 0, .01, 'Prop'), E.cyl((0, -.03, 0), (0, -.05, 0), .13, red, 24, 'Prop')])
     group(P, 'deed', [E.box((0, 0, 0), (1.15, .02, 1.55), pa, 0, 0, 'Prop')] + [E.box((-.02 + .05 * (i % 2), -.015, .55 - i * .13), (.86 - .12 * (i % 3), .01, .035), ink, 0, 0, 'Prop') for i in range(7)] + [E.cyl((.28, -.012, -.5), (.28, -.03, -.5), .19, red, 28, 'Prop')])
+def rainmat():   # streaks fade out close to the lens, so none of them becomes a white bar
+    m = bpy.data.materials.get('Rain_Drop')
+    if m: return m
+    m = bpy.data.materials.new('Rain_Drop'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; o = N('ShaderNodeOutputMaterial'); mx = N('ShaderNodeMixShader'); tr = N('ShaderNodeBsdfTransparent'); em = N('ShaderNodeEmission'); em.inputs[0].default_value = (.6, .75, 1, 1); em.inputs[1].default_value = .55; cd = N('ShaderNodeCameraData'); mr = N('ShaderNodeMapRange'); mr.inputs[1].default_value = 4; mr.inputs[2].default_value = 10; mr.inputs[4].default_value = .6
+    nt.links.new(cd.outputs['View Distance'], mr.inputs[0]); nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0]); return m
 def rain(P, n=700, area=17, y0=-14, seed=5):
     R = random.Random(seed); vs, fs = [], []
     for i in range(n):
         x, y, z = R.uniform(-area, area), R.uniform(y0, 14), R.uniform(0, 12); l = R.uniform(.45, .9); w = .011
         for k in (0, 12): q = len(vs); vs += [(x - w, y, z + k), (x + w, y, z + k), (x + w + .06, y, z + k + l), (x - w + .06, y, z + k + l)]; fs.append((q, q + 1, q + 2, q + 3))
-    me = bpy.data.meshes.new('Rain'); me.from_pydata(vs, [], fs); me.materials.append(E.mat('Rain_Drop', (.6, .75, 1), .2, 0, .5)); o = bpy.data.objects.new('Prop_Rain', me); bpy.context.scene.collection.objects.link(o); o.visible_shadow = False; P['rain'] = o
+    me = bpy.data.meshes.new('Rain'); me.from_pydata(vs, [], fs); me.materials.append(rainmat()); o = bpy.data.objects.new('Prop_Rain', me); bpy.context.scene.collection.objects.link(o); o.visible_shadow = False; P['rain'] = o
 def pour(P, t): P['rain'].location = (0, 0, -(t * 21 % 12))
 def roof(wet=True, face=False):
     """The rooftop at night. face=True also builds the street side used in sequence 01."""

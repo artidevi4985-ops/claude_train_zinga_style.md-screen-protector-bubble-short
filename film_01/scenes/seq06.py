@@ -25,7 +25,7 @@ def wallkick(t, u, c, P):  # Kesariya swings his feet to the wall and springs up
 AC = V((11, 10, 0)); RP = V((8.6, 9.2, 0))
 def scrapeac(t, u, c, P):
     pour(P, t); w = V((9.6 + 1.5 * u, 8.75, 2.36)); h = c['rana']; stand(h, t, (9.6, 7.2, 0), 160, look=25, nod=5, spaceL='root', spaceR='root', armR=(local(h, (9.6, 7.2, 0), 160, w), (-1, .2, .1)), curlR=.95, armL=((1.0, -.5, 2.8), (1, .4, 0)), curlL=.95, face={'BrowAngry': 1, 'EyesAngry': .6}); k = int(t * 30) % 4; P['spark'].location = w + V((.2 * k, 0, .1 * k)); P['spark'].rotation_euler = (.6 * k, 1.2 + .5 * k, 0)
-TA, KA = V((-2.4, 3.2, 0)), V((-.2, 2.6, 0))
+TA, KA = V((-2.6, 3.2, 0)), V((.3, 2.7, 0))
 def advice(t, u, c, P, m=0): pour(P, t + 5 * m); s = {0: 1, 1: 0, 2: 1}[m]; q = ease((t - .5) / .4) if m == 0 else 1; guard(c['tara'], t, TA, 52, look=(18 if m != 1 else 34), armR=(V((-.5, -.95, 3.95)).lerp(V((-.55, -1.05, 4.15)), q), (-1, .2, -.5)), face={'BrowAngry': .3, 'BrowUp': .3 * (m == 2), 'MouthLaugh': .35 * (m == 2)}); guard(c['kesariya'], t, KA, 44 if m != 1 else 20, look=10 - 60 * ease((t - .1) / .3) * (m > 0), face={'BrowUp': .7 * (m == 1), 'BrowAngry': .5 * (m != 1), 'MouthLaugh': .5 * ease((t - 2) / .4) * (m == 2)})
 def tell(t, u, c, P): pour(P, t); q = ease((t - 1.4) / .5); x = 7.4 - 1.6 * u; stand(c['rana'], t, (x, 4.2, 0), -62, curl=1, chest=(4, -16 * q, 12 * q), spine=(8, -8 * q, 0), armL=(V((.55, -1.1, 3.9)).lerp(V((.95, -.5, 4.75)), q), (1, .3, .4)), armR=((-.8, -.3 - .2 * q, 3.5), (-1, .8, 0)), legL=((.85, -.5, .46), (.4, -1, 0), (0, 0, 15)), legR=((-.75, .5, .46), (-.3, -1, 0), (0, 0, -20)), face=MAD)
 def pair(t, u, c, P):  # under the punch, Tara lifted at the waist, heel into the wrist
@@ -40,20 +40,20 @@ def pair(t, u, c, P):  # under the punch, Tara lifted at the waist, heel into th
 def glove(t, u, c, P): pour(P, t); w = min(t, .75); b = max(0, t - .75); z = 3.6 - 6.0 * w * w if t < .75 else .3 + abs(.7 * math.sin(b * 6)) * math.exp(-3 * b); P['glove'].location = (3.6 + .5 * min(t, 1.6), .2, z); P['glove'].rotation_euler = (1.5 + (1 - min(1, t / 1.6)) * 6, .3, min(t, 1.6) * 2); c['rana'].on = False
 TK = V((13.5, 13.5, 0))
 def tank(t, u, c, P):  # Kesariya runs him back against the water tank
-    pour(P, t); q = ease((t - .2) / 1.6); d = V((.62, .78, 0)); e = V((11.6, 11.2, 0)); s = V((6.0, 4.2, 0)); p = s.lerp(e, q); hit = 1.75; k = math.exp(-3 * max(0, t - hit)) * (t > hit); yw = 141.5
+    pour(P, t); q = ease((t - .2) / 1.6); d = V((0, 1, 0)); e = V((13.7, 11.1, 0)); s = V((13.7, 3.0, 0)); p = s.lerp(e, q); hit = 1.75; k = math.exp(-3 * max(0, t - hit)) * (t > hit); yw = 180
     if t < 3.2: put(c['kesariya'], 'Run', (t * 1.5) % 1, at=p - d * 1.55, yaw=yw, spine=(20, 0, 0), armL=((.55, -1.65, 3.9), (1, .3, -.3)), armR=((-.55, -1.65, 3.9), (-1, .3, -.3)), curl=.2, face=MAD) if t < hit else guard(c['kesariya'], t, p - d * 1.55, yw, armL=((.55, -1.65, 3.9), (1, .3, -.3)), armR=((-.55, -1.65, 3.9), (-1, .3, -.3)), curl=.2)
     else: z = ease((t - 3.2) / .8); guard(c['kesariya'], t, p - d * (1.55 + 1.6 * z), yw)
     sl = ease((t - 3.0) / 1.0); recoil(c['rana'], t, p + V((0, 0, .0)), yw + 180, .7 + .3 * k, **(dict(hips=(0, .1, -1.35 * sl), legL=((.6, -1.1 * sl - .1, .46), (.3, -1, .3), (0, 0, 10)), legR=((-.6, -1.2 * sl, .46), (-.3, -1, .3), (0, 0, -10)), nod=14 * sl)))
 def opendoor(t, u, c, P): pour(P, t); q = ease((t - 1.6) / .5); stand(c['tara'], t, (-10.7, 6.0, 0), -90 + 120 * ease((t - 2.0) / .5), look=20 * q, armR=((-.55, -1.3, 3.2), (-1, .3, -.3)), armL=(V((.9, -.5, 2.9)).lerp(V((1.7, -.9, 4.5 + .25 * math.sin(t * 9))), ease((t - 2.3) / .3)), (1, .3, -.4)), curl=.2, face={**MAD, 'MouthShout': .6 * ease((t - 2.3) / .3)}); x = min(1, max(0, (t - 2.6) / 1.4)); put(c['kesariya'], 'Run', (t * 1.1) % 1, at=V((3, 3, 0)).lerp(V((-7.6, 5.2, 0)), x), yaw=-88, face=MAD)
 TS, KS = V((.6, 2.3, 0)), V((-1.6, .5, 0))
 def stairs(t, u, c, P, m=0):
-    T0 = {0: 0, 1: 5, 2: 11, 3: 14, 4: 20.5}[m] + t; r, h = c['tara'], c['kesariya']; tr = .035 * math.sin(T0 * 34) * (1 if m < 2 else .4); hide_ = ease((T0 - 2.6) / .8) if m == 0 else 1
+    T0 = {0: 0, 1: 5, 2: 11, 3: 14, 4: 20.5}[m] + t; r, h = c['tara'], c['kesariya']; KA_ = 122 if m < 3 else 102; tr = .035 * math.sin(T0 * 34) * (1 if m < 2 else .4); hide_ = ease((T0 - 2.6) / .8) if m == 0 else 1
     step(r, 1.2, T0, TS, -14, look=(-6 - 26 * (m >= 2) * ease(t / .5 if m == 2 else 1)) if m != 1 else -10, nod=12 - 10 * (m >= 2), spaceL='root', spaceR='root', armL=(V((.35 + tr, -1.35, 3.0 + tr)).lerp(V((.75 + tr, -.2, 2.35)), hide_), (1, .5, 0)), armR=(V((.1, -1.3, 2.75)).lerp(V((.35, -.75, 2.5)), hide_), (-1, .3, -.2)), curl=.6, face={'BrowSad': .7 if m < 4 else .2, 'BrowUp': .3 if m == 2 else 0, 'MouthLaugh': .35 * (m == 4), 'MouthFrown': .4 * (m < 2)})
     if m == 0: x = ease((t - 1.6) / 2.2); stand(h, t, V((-4.4, -2.0, 0)).lerp(KS, x), 130, look=6, nod=10, face={'BrowSad': .5}) if t < 4 else kneel(h, t, KS, 128, nod=10, face={'BrowSad': .5}); return
-    foot = TS + V((-.5, -1.55, .55)); g = .1 * math.sin(T0 * 4); w = (1 - ease((T0 - 10.2) / .6)); kneel(h, T0, KS, 122, nod=(26 if m == 1 else 4), look=-4 + (12 if m in (2, 3) else 0), spaceL='root', spaceR='root', armL=(V((.6, -1.1, 2.4)).lerp(local(h, KS, 122, foot + V((.12, -.05 + g, .28 + abs(g)))), w), (1, .3, 0)), armR=(V((-.6, -1.1, 2.3)).lerp(local(h, KS, 122, foot + V((-.22, -.1 - g, .28 + abs(g)))), w), (-1, .3, 0)), curl=.6, face={'BrowSad': .9 if m >= 2 else .4, 'EyesSad': .3 if m == 3 else 0, 'BrowUp': .2, 'MouthFrown': .5 * (m == 3), 'MouthLaugh': .4 * ease((t - 1.8) / .5) * (m == 4)})
+    foot = TS + V((-.5, -1.55, .55)); g = .1 * math.sin(T0 * 4); w = (1 - ease((T0 - 10.2) / .6)); kneel(h, T0, KS, KA_, nod=(26 if m == 1 else 4), look=-4 + (12 if m in (2, 3) else 0), spaceL='root', spaceR='root', armL=(V((.6, -1.1, 2.4)).lerp(local(h, KS, KA_, foot + V((.12, -.05 + g, .28 + abs(g)))), w), (1, .3, 0)), armR=(V((-.6, -1.1, 2.3)).lerp(local(h, KS, KA_, foot + V((-.22, -.1 - g, .28 + abs(g)))), w), (-1, .3, 0)), curl=.6, face={'BrowSad': .9 if m >= 2 else .4, 'EyesSad': .3 if m == 3 else 0, 'BrowUp': .2, 'MouthFrown': .5 * (m == 3), 'MouthLaugh': .4 * ease((t - 1.8) / .5) * (m == 4)})
 st = lambda m: lambda t, u, c, P: stairs(t, u, c, P, m)
 SHOTS = [
-    Shot('rana_looks', 3.5, lookoff, lambda t, u: (V((-4.6, -6.6, 3.8)), V((-7.4, 1, 4.0)), 44), place='dry'),
+    Shot('rana_looks', 3.5, lookoff, lambda t, u: (V((-4.0, -9.0, 3.8)), V((-7.2, 1, 4.1)), 44), place='dry'),
     Shot('wall_kick', 11.5, lambda t, u, c, P: wallkick(max(0, t - 3.2) * .8 if t < 9.0 else 4.64 + (t - 9) , u, c, P), lambda t, u: (V((-12.5 + 2.5 * u, E1 - 8.5 + 1.5 * u, 1.0 + 3.0 * ease((t - 4.5) / 2.5))), V((-.2, E1 - .6 + 5.0 * ease((t - 5) / 2.2), -1.4 + 3.6 * ease((t - 5) / 2))), 29), hits=(7.2,), place='dry'),
     Shot('glove_ac', 4, scrapeac, lambda t, u: (V((14.6, 4.6, 3.2)), V((10.2, 8.4, 3.3)), 40), place='wet'),
     Shot('advice', 5, advice, lambda t, u: (V((3.4, -5.0, 4.0)), V((-1.5, 2.8, 4.2)), 44), [('tara', 'ये दायाँ चलाने से पहले बायाँ कंधा उठाता है', .6, 4.4)], place='wet'),
@@ -62,11 +62,11 @@ SHOTS = [
     Shot('tell', 3, tell, lambda t, u: (V((1.4, -.6, 3.6)), V((6.4, 4.2, 4.2)), 42 + 8 * u), place='wet'),
     Shot('pair', 6, lambda t, u, c, P: pair(t if t < 2.2 else 2.2 + (t - 2.2) * .3 if t < 3.4 else 2.56 + (t - 3.4), u, c, P), lambda t, u: (V((1.2 + 2.6 * u, -8.4, 2.6 + 1.0 * u)), V((1.2, 3.4, 3.2)), 34, 3 * u), hits=(2.7,), place='wet'),
     Shot('glove_falls', 3, glove, lambda t, u: (V((4.4, -3.8, 1.0)), V((4.1, .2, .9)), 40), hits=(.75,), place='wet'),
-    Shot('tank', 5, tank, lambda t, u: (V((3.2 + 1.0 * u, 13.4, 4.0)), V((9.6, 9.0, 3.3)), 31), hits=(1.75,), place='wet'),
+    Shot('tank', 5, tank, lambda t, u: (V((5.4, 3.4 + 1.0 * u, 4.2)), V((13.2, 7.4 + 1.8 * u, 3.3)), 31), hits=(1.75,), place='wet'),
     Shot('way_out', 4, opendoor, lambda t, u: (V((-4.6, -1.4, 4.2)), V((-9.8, 5.8, 3.4)), 34), place='wet'),
     Shot('wrist', 5, st(0), lambda t, u: (V((-1.6, -7.8 + .5 * u, 4.4)), V((-.2, 2, 2.7)), 38), place='stairs'),
-    Shot('lace', 6, st(1), lambda t, u: (V((1.4, -5.6 + .7 * u, 2.6)), V((-.3, 1.2, 1.8 + .5 * u)), 42), place='stairs'),
-    Shot('scared', 3, st(2), lambda t, u: (V((-3.4, -4.6, 3.6)), V((.5, 2.3, 3.7)), 52), [('tara', 'डर लगा', .8, 1.7)], place='stairs'),
-    Shot('confess', 6.5, st(3), lambda t, u: (V((2.8, -4.2 + .6 * u, 3.3)), V((-1.5, .5, 3.2)), 54), [('kesariya', 'जब तूने हाथ पकड़ा था तब नहीं', .5, 2.4), ('kesariya', 'अब लग रहा है', 2.8, 3.8), ('kesariya', 'अगर रील में भी पापा नहीं हुए तो', 4.3, 6.2)], place='stairs'),
-    Shot('together', 3.5, st(4), lambda t, u: (V((-2.6, -6.2, 3.6)), V((-.2, 1.8, 3.1)), 42), [('tara', 'साथ देखेंगे', .5, 1.4), ('tara', 'चल', 2.1, 2.6)], place='stairs'),
+    Shot('lace', 6, st(1), lambda t, u: (V((2.6, -5.6 + .7 * u, 2.6)), V((-.3, 1.0, 1.5 + 1.0 * ease(u))), 40), place='stairs'),
+    Shot('scared', 3, st(2), lambda t, u: (V((3.4, -5.0, 4.0)), V((.2, 2.0, 3.5)), 46), [('tara', 'डर लगा', .8, 1.7)], place='stairs'),
+    Shot('confess', 6.5, st(3), lambda t, u: (V((4.1 - .4 * u, -2.6, 3.5)), V((-1.3, .5, 3.0)), 46), [('kesariya', 'जब तूने हाथ पकड़ा था तब नहीं', .5, 2.4), ('kesariya', 'अब लग रहा है', 2.8, 3.8), ('kesariya', 'अगर रील में भी पापा नहीं हुए तो', 4.3, 6.2)], place='stairs'),
+    Shot('together', 3.5, st(4), lambda t, u: (V((2.8, -6.6, 3.9)), V((-.3, 1.5, 3.0)), 42), [('tara', 'साथ देखेंगे', .5, 1.4), ('tara', 'चल', 2.1, 2.6)], place='stairs'),
 ]
