@@ -7,6 +7,6 @@ ppl = cast.build([r[0] for r in ROW], eng); print('BUILD', round(time.time() - t
 for n, x, y, clip, q, yaw in ROW: ppl[n].arm.location = (x, y, 0); ppl[n].pose(clip, q, yaw=yaw)
 s = bpy.context.scene; E.box((0, 4, -.25), (90, 60, .5), E.mat('Floor', (.75, .76, .8), .8), 0, 0); E.world((.8, .85, 1), (.88, .9, .95), .65)
 for x in (-9, 0, 9): E.light('Key', (x - 4, -10, 11), 900, (1, .95, .9), 4, aim=(x, 0, 3)); E.light('Rim', (x + 3, 10, 9), 700, (1, 1, 1), 4, aim=(x, 0, 3))
-s.render.resolution_x, s.render.resolution_y = 1920, 760; s.view_settings.view_transform = 'Khronos PBR Neutral'; C.look(C.camera(48), (-.8, -24, 5), (-.8, 0, 3.1)); s.render.filepath = out
+s.render.resolution_x, s.render.resolution_y = 1920, 760; s.view_settings.view_transform = 'Khronos PBR Neutral'; C.look(C.camera(31), (-1, -25, 5.4), (-1, 0, 3.5)); s.render.filepath = out
 if eng == 'CYCLES': s.cycles.samples = 20
 bpy.ops.render.render(write_still=True); print('TOTAL', round(time.time() - t), 's')
