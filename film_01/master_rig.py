@@ -45,15 +45,15 @@ class Hero:
         """Renames bones to DEF-/CTRL- for retargeting. Do this last: pose() needs the short names."""
         for b in s.arm.data.bones:
             if not re.match('DEF-|CTRL-', b.name): b.name = ('DEF-' if b.use_deform else 'CTRL-') + b.name
-def load(engine='EEVEE', extra=(), stage=False):
+def load(engine='EEVEE', extra=(), stage=False, cfg=None):
     """Clears the file and builds the hero. stage=False removes the white studio, its lights, camera and label."""
     keep, sys.argv = sys.argv, ['rig', '--', '--engine', engine, '--out', bpy.app.tempdir or '.', *extra]
-    try: ns = {'__name__': 'rig_kesariya', '__file__': SRC}; exec(compile(open(SRC, encoding='utf-8').read(), SRC, 'exec'), ns)
+    try: ns = {'__name__': 'rig_kesariya', '__file__': SRC, 'CFG': cfg or {}}; old = set(bpy.data.objects) if (cfg or {}).get('keep') else set(); exec(compile(open(SRC, encoding='utf-8').read(), SRC, 'exec'), ns)
     finally: sys.argv = keep
     if not stage:
-        for o in list(bpy.data.objects):
+        for o in [o for o in bpy.data.objects if o not in old]:
             if o.type in ('LIGHT', 'CAMERA', 'FONT') or o.name.startswith('Stage_'): bpy.data.objects.remove(o)
-    return Hero(ns)
+    h = Hero(ns); h.arm.scale = [(cfg or {}).get('height', 1)] * 3; return h
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; h = load(); h.pose('A-Pose', 0); h.standard_names()
     out = os.path.abspath(a[a.index('--save') + 1] if '--save' in a else 'master_rig.blend'); os.makedirs(os.path.dirname(out), exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=out, compress=True); print('saved', out)
