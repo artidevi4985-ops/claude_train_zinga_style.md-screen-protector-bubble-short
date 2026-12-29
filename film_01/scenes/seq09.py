@@ -1,0 +1,31 @@
+"""SEQ 09, 07:00-07:45, "दूसरा प्रोजेक्टर": Aapa's question, the sheets, Bunty's phone projector, the plan."""
+from scenes.common import *
+from scenes import seq08 as S8
+CAST = ['kesariya', 'tara', 'aapa', 'bunty']; KY, AY, TY, BY = V((-1.4, 2.4, 0)), V((.9, 2.5, 0)), V((3.9, 3.4, 0)), V((6.2, 3.2, 0))
+def build_set(place):
+    P = S8.build_set('yard'); bk = E.mat('Cam_Body', (.03, .03, .035), .4, .3); gl = E.mat('Lens_Glow', (.6, .85, 1), .2, 0, 6); group(P, 'proj', [E.box((0, 0, 0), (.62, .5, .34), bk, 0, .07, 'Prop'), E.cyl((.12, -.24, .02), (.12, -.34, .02), .11, gl, 20, 'Prop'), E.box((0, .04, .2), (.36, .5, .05), E.mat('Phone', (.02, .05, .1), .15, 0), 0, .02, 'Prop')]); E.light('Warm', (1, -6, 7), 420, (1, .78, .55), 3, aim=(1, 2.5, 3)); return P
+def film(t, u, c, P, m=0):
+    T0 = t + (0, 5, 8.5)[m]; pour(P, T0); k, a = c['kesariya'], c['aapa']; g = ease((T0 - .4) / .8) - ease((T0 - 1.6) / .9) * 0; q = ease((T0 - 1.5) / .9); p0 = KY + V((.15, -1.3, 2.4)); p1 = AY + V((-.35, -1.05, 3.05)); w = p0.lerp(p1, q)
+    low(k, T0, KY, 24, nod=16 - 14 * q, look=22 * q, spaceR='root', armR=(local(k, KY, 24, p0), (-1, .2, -.4), ((.6, -.7, .15), (0, .1, 1))), curlR=.1 + .3 * ease((T0 - 3) / 1), armL=((.75, -.75, 1.5), (1, .3, 0)), face={'BrowSad': 1 - .5 * (m > 0), 'EyesSad': .3 * (m == 0), 'BrowUp': .3 * (m > 0), 'MouthLaugh': .3 * (m == 1) * ease((t - 1.8) / .8), 'MouthFrown': .4 * (m == 0)})
+    low(a, T0, AY, -34, look=-6, nod=8 - 6 * (m == 2), spaceR='root', armR=(V((-.8, -.6, 2.0)).lerp(local(a, AY, -34, w), g), (-1, .2, -.3)), armL=((.7, -.8, 1.9 + .8 * (m == 2)), (1, .3, 0)), curl=.45, face={'BrowSad': .4, 'BrowUp': .4 + .4 * (m == 2), 'MouthLaugh': .25 + .3 * (m == 2)}); P['bit'].location = p0.lerp(w, 1) + V((.05, -.14, .12)); P['bit'].rotation_euler = (.15 + .7 * q, 0, .35 - .6 * q)
+def sheets(t, u, c, P): pour(P, t); q = ease((t - .9) / .5); stand(c['tara'], t, TY, 20 + 30 * q, look=24 * q, nod=-16 * q, armL=((.62, -.55, 3.0), (1, .5, 0)), face={'BrowUp': .9 * q, 'EyesWide': .5 * q, 'MouthLaugh': .5 * ease((t - 1.7) / .4)}); stand(c['bunty'], t, BY, -10, face=SAD)
+def gadget(t, u, c, P, m=0):
+    T0 = t + (0, 4.5, 8.0)[m]; pour(P, T0); r, b = c['tara'], c['bunty']; q = ease((T0 - 1.3) / .9); d = ease((T0 - .4) / .6); bag = BY + V((.35, -.65, 3.0)); up = TY + V((.85, -1.25, 4.05)); w = bag.lerp(up, q); yb = -48; yr = 46
+    P['proj'].location = w if T0 > .9 else (0, 0, -9); P['proj'].rotation_euler = (0, 0, math.radians(yr)); g = .1 * math.sin(T0 * 4); pt = ease((t - 1.6) / .4) * (m == 2)
+    stand(r, T0, TY, yr - 40 * pt, look=8, nod=3, spaceL='root', armL=(V((.9, -.6, 3.0)).lerp(local(r, TY, yr - 40 * pt, w + V((0, .2, -.15))), d), (1, .3, -.3)), armR=(V((-.95, -.42, 2.85)).lerp(V((-1.1, -1.4, 4.2 + g)), pt), (-1, .5, .1)), curlL=.45, curlR=.2, face={'BrowUp': .5, 'BrowAngry': .4 * (m == 2), 'MouthLaugh': .5})
+    stand(b, T0 * 1.5, BY, yb, look=-8, nod=3 * math.sin(T0 * 3), armL=((1.3, -.9, 3.6 + g), (1, .4, -.5)), armR=((-1.2, -.9, 3.6 - g), (-1, .4, -.5)), curl=.15, face={'EyesWide': .8 * (m == 0), 'BrowUp': .9, 'BrowSad': .5 * (m == 1), 'MouthLaugh': .3 * (m != 0)})
+def reelq(t, u, c, P, m=0): pour(P, t + 3 * m); r = ease((t - .1) / .9) if m == 0 else 1; stand(c['kesariya'], t, KY, 24, hips=(0, 0, -1.42 * (1 - r) - .04 * r), look=20, legL=((.55, 1.0 * (1 - r), .48), (.2, -1, -.5 * (1 - r)), (50 * (1 - r), 0, 6)), legR=((-.55, 1.0 * (1 - r), .48), (-.2, -1, -.5 * (1 - r)), (50 * (1 - r), 0, -6)), face={'BrowSad': .7 * (1 - m), 'BrowAngry': .7 * m * ease((t - 2.4) / .4), 'MouthLaugh': .4 * m * ease((t - 2) / .5)}); g = math.sin(t * 3); stand(c['aapa'], t, AY, -40, look=-6, nod=3 * g, armR=((-.5, -1.3, 3.55 + .05 * g), (-1, .3, -.3)), curl=.3, face={'BrowUp': .5, 'MouthLaugh': .4})
+def flap(t, u, c, P): pour(P, t); D = (1.0, 1.7, 2.4); [stand(c[n], t, p, 0, nod=-3, armL=((1.05, -.3, 2.7), (1, .6, 0)), armR=((-1.05, -.3, 2.7), (-1, .6, 0)), curl=1, spine=(4 + 5 * sum(math.exp(-7 * (t - d)) for d in D if t > d), 0, 0), face={'BrowAngry': 1, 'EyesAngry': .3}) for n, p in (('kesariya', (-1.9, 1.2, 0)), ('tara', (1.3, .8, 0)), ('bunty', (4.2, 1.6, 0)), ('aapa', (-4.8, 1.8, 0)))]
+f, g_, r_ = (lambda fn: lambda m: lambda t, u, c, P: fn(t, u, c, P, m))(film), (lambda fn: lambda m: lambda t, u, c, P: fn(t, u, c, P, m))(gadget), (lambda fn: lambda m: lambda t, u, c, P: fn(t, u, c, P, m))(reelq)
+SHOTS = [
+    Shot('question', 5, f(0), lambda t, u: (V((-2.0, -4.6 + .5 * u, 3.6)), V((.2, 2.2, 3.0)), 44), [('aapa', 'तेरे अब्बा ने पहली बार फ़िल्म कहाँ दिखाई थी', 1.6, 4.5)], place='yard', fstop=2.8),
+    Shot('mothers_sheet', 3.5, f(1), lambda t, u: (V((1.5, -3.8 + .3 * u, 3.4)), V((-1.35, 2.2, 3.25)), 54), [('kesariya', 'हमारी छत पे', .5, 1.4), ('kesariya', 'माँ की चादर पर', 1.8, 3.0)], place='yard', fstop=2.8),
+    Shot('my_sheet', 3.5, f(2), lambda t, u: (V((-1.8, -3.6, 3.2)), V((.7, 2.3, 2.95)), 54), [('aapa', 'तो मेरी चादर कौन उतार के लाएगा', .5, 2.9)], place='yard', fstop=2.8),
+    Shot('sheets', 3, sheets, lambda t, u: (V((1.0, -5.4, 3.0)), V((4.4 - 1.4 * ease(u * 1.2 - .3), 3.6, 4.6 + 2.0 * ease(u * 1.3 - .3))), 36), place='yard'),
+    Shot('gadget', 4.5, g_(0), lambda t, u: (V((4.6, -5.6 + .5 * u, 4.2)), V((5.0, 3, 4.05)), 42), place='yard'),
+    Shot('match', 3.5, g_(1), lambda t, u: (V((3.4, -4.4, 4.2)), V((6.0, 3.2, 4.3)), 50), [('bunty', 'इससे तो मैं बाहर वालों को मैच दिखाता हूँ', .4, 3.0)], place='yard'),
+    Shot('plan', 10.5, g_(2), lambda t, u: (V((6.6, -5.0 + .8 * u, 4.3)), V((4.3, 3.2, 4.2)), 44 + 4 * u), [('tara', 'आज रिप्ले भी दिखाएँगे', .4, 2.0), ('tara', 'आपा फ़ोन का कैमरा चालू रखना', 2.7, 4.7), ('tara', 'बंटी चादरें जोड़', 5.4, 6.7), ('tara', 'हम सामने वाली सीढ़ी से जाएँगे', 7.4, 9.6)], place='yard'),
+    Shot('and_the_reel', 2.5, r_(0), lambda t, u: (V((1.2, -4.8, 4.2)), V((-1.35, 2.3, 3.4 + .8 * ease(u * 1.5))), 48), [('kesariya', 'और पापा की रील', .8, 2.0)], place='yard'),
+    Shot('safe', 4, r_(1), lambda t, u: (V((-1.9, -4.8, 4.2)), V((.2, 2.4, 4.0)), 46), [('aapa', 'सही सलामत है', .4, 1.5), ('aapa', 'सुबह मशीन का लेंस बदलेंगे', 1.9, 3.6)], place='yard'),
+    Shot('three_beats', 5, flap, lambda t, u: (V((0, -10.5 + 1.8 * ease(u), 2.2)), V((-.2, 1.5, 4.2)), 34), place='yard'),
+]
