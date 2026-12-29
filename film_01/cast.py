@@ -45,7 +45,7 @@ def x_tara(N):  # long golden waves, hoops, zip jacket with a gold belt
     blob(N, L, 'Long_Hair', 'hair', 'head', .03, .5, 12); blob(N, [q for s in (1, -1) for q in ((H(s * .62, -.62, .66), H(s * 1.0, -.38, .2), .17, .17), (H(s * 1.0, -.38, .2), H(s * 1.02, -.2, -.35), .17, .13), (H(s * 1.02, -.2, -.35), H(s * 1.14, -.24, -.8), .13, .03))], 'Side_Locks', 'hair', 'head', .025, .5, 8)
     [torus(N, on(N, s * 1.42, -.42, .1), .11, .025, (1, .3, 0), 'Hoop', 'gold', 'head') for s in (1, -1)]; collar(N, 'cloth2', .35, 4.46, .16); z0 = 2.95; blob(N, [((0, front(N, z) - .005, z), (0, front(N, z + .1) - .005, z + .1), .022, .022) for z in [z0 + i * .1 for i in range(13)]], 'Zip', 'gold', 'chest', .012)
 def x_bhairav(N):
-    cap_hair(N, .8, .1, [((.3, -.35, .9), (.3, .6, .14)), ((-.3, -.35, .9), (.3, .6, .14)), ((.9, .1, .1), (.13, .3, .4)), ((-.9, .1, .1), (.13, .3, .4))]); stache(N, .52, -.17, .075, .05, .13); blob(N, [(on(N, s * .1 * i, -.62 + .02 * i, .0), (.08, .07, .13)) for i in range(4) for s in (1, -1)], 'Beard', 'hair', 'head', .02)
+    cap_hair(N, .8, .1, [((0, -.12, .84), (.62, .72, .22)), ((.9, .1, .1), (.13, .3, .4)), ((-.9, .1, .1), (.13, .3, .4))]); stache(N, .52, -.17, .075, .05, .13); blob(N, [(on(N, s * .1 * i, -.62 + .02 * i, .0), (.08, .07, .13)) for i in range(4) for s in (1, -1)], 'Beard', 'hair', 'head', .02)
     skirt(N, 1.15, .8, 1.04, open_front=3); collar(N, 'cloth2', .38, 4.5, .24); buttons(N, zs=(2.85, 3.2, 3.55, 3.9)); W, d, F = (N['J']['R'][k] for k in 'WdF'); g = W + d * .5 + N['J']['R']['O'] * -.1
     blob(N, [(g - F * -.35, g + F * -2.9, .055, .05)], 'Cane', 'dark', 'hand.R', .02); blob(N, [(g + F * .42, (.14, .14, .14))], 'Cane_Knob', 'gold', 'hand.R', .02)
 def x_rana(N):
