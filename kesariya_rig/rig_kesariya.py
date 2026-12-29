@@ -202,7 +202,25 @@ def auto(o, allow=None):
     for b in off: b.use_deform = False
     bpy.ops.object.parent_set(type='ARMATURE_AUTO')
     for b in off: b.use_deform = True
-    empty = sum(1 for v in o.data.vertices if not v.groups); print('skin', o.name, len(o.data.vertices), 'verts, unweighted:', empty); return o
+    empty = sum(1 for v in o.data.vertices if not v.groups)
+    if empty == len(o.data.vertices):   # bone heat gave up: weigh a coarser copy and take over its weights
+        for vox in (.036, .045, .055):
+            cp = o.copy(); cp.data = o.data.copy(); scn.collection.objects.link(cp); [cp.modifiers.remove(m) for m in list(cp.modifiers)]; cp.vertex_groups.clear(); cp.parent = None; bpy.ops.object.select_all(action='DESELECT'); cp.select_set(True); bpy.context.view_layer.objects.active = cp; r = cp.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = vox; bpy.ops.object.modifier_apply(modifier='r'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+            for b in off: b.use_deform = False
+            bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+            for b in off: b.use_deform = True
+            if any(v.groups for v in cp.data.vertices):
+                src = [v for v in cp.data.vertices if v.groups]; k_ = kdtree.KDTree(len(src)); [k_.insert(v.co, i) for i, v in enumerate(src)]; k_.balance(); names = [g.name for g in cp.vertex_groups]; o.vertex_groups.clear(); vg = [o.vertex_groups.new(name=n) for n in names]
+                for v in o.data.vertices:
+                    near_ = k_.find_n(v.co, 4); W_ = {}; tot = sum(1 / (d + 1e-4) for _, _, d in near_)
+                    for _, i, d in near_:
+                        for g in src[i].groups: W_[g.group] = W_.get(g.group, 0) + g.weight / (d + 1e-4) / tot
+                    for g, w in W_.items():
+                        if w > 1e-3: vg[g].add([v.index], w, 'REPLACE')
+                bpy.data.objects.remove(cp); break
+            bpy.data.objects.remove(cp)
+        empty = sum(1 for v in o.data.vertices if not v.groups)
+    print('skin', o.name, len(o.data.vertices), 'verts, unweighted:', empty); return o
 def bind(o): o.parent = arm; m = o.modifiers.new('Armature', 'ARMATURE'); m.object = arm; return o
 def setw(o, fn):
     for v in o.data.vertices:
