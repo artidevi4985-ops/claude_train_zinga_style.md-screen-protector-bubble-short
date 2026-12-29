@@ -21,7 +21,7 @@ def build_set(place):
         w = E.mat('Door_Wood', (.3, .12, .04), .5); E.box((0, -18.4, BZ + 3.6), (31, .3, 7.4), E.mat('Hall_Wall', T.TEAL, .9), 0, 0); E.box((4.2, -18.15, BZ + 3), (3.9, .1, 6.2), E.mat('Hall_Dark', (.02, .015, .02)), 0, 0)
         for s, n in ((-1, 'dl'), (1, 'dr')): group(n, [E.box((-s * .97, 0, 3), (1.9, .2, 6), w, 0, .05, 'Prop'), E.box((-s * .97, .12, 3), (1.3, .08, 4.6), w, 0, .05, 'Prop')]); P[n].location = (4.2 + s * 1.95, -18.0, BZ)
         E.light('Balcony', (0, -9, 13), 900, (1, .82, .6), 4, aim=(1, -16, 8)); E.light('Balcony_Rim', (10, -15, 12.5), 420, (.7, .8, 1), 3, aim=(2, -16, 9))
-    else: E.light('Fight', (0, -3, 12), 700, (1, .86, .66), 5, aim=(0, 6, 2))
+    else: E.light('Stairs', (7, -1, 11.5), 800, (1, .84, .64), 3, aim=(13.5, -6.5, 5)); E.light('Fight', (0, -3, 12), 700, (1, .86, .66), 5, aim=(0, 6, 2))
     return P
 def hand(h, k='R'): bpy.context.view_layer.update(); return h.arm.matrix_world @ h.arm.pose.bones['middle2.' + k].head
 def stick(P, h, d, n=('s1', 's2'), k='R', off=.75):  # whole stick in a hand, pointing along d
@@ -65,9 +65,9 @@ def s5(t, u, c, P):  # duck, turn at the waist, and seat him in his friend's lap
     else:
         v = t - 5.2; k = ease(v / .7); stand(h, t, V((-3.2, 3.2, 0)), -25 + 25 * ease((t - 6.6) / .6), spine=(20 * (1 - ease((v - .6) / .5)), 0, 0), armL=(V((.75, -1.7, 3.4)).lerp(V((.8, -.9, 3.0)), ease((v - .6) / .5)), (1, .2, -.4)), armR=(V((-.65, -1.7, 3.4)).lerp(V((-.8, -.9, 3.3)), ease((v - .6) / .5)), (-1, .2, -.4)), curl=.3, face={'BrowUp': .5, 'MouthLaugh': .6 * ease((v - .9) / .4)})
         if v < .7: fly(g, v, (SX(2) + .5, 2.1, 0), lap + V((0, .3, .55)), .9, .7, 180, -18)
-        else: slump(g, t + 2, lap + V((0, .75, .72)), 180)
+        else: slump(g, t + 2, lap + V((.42, 1.0, .72)), 172)
 def s6(t, u, c, P):  # Bunty tears both tickets
-    slump(c['gunda1'], t, (SX(2), -.05, 0), 180); slump(c['gunda2'], t + 2, (SX(2), .4, .72), 180); r = ease((t - 2.2) / .25); at = (SX(2) + 2.9, 2.4, 0); h = c['bunty']; g = .04 * math.sin(t * 11); a, b = V((.2 + .5 * r, -1.35, 4.05 + g)), V((-.2 - .5 * r, -1.35, 4.05 - g)); stand(h, t * 1.4, at, 128, look=-24 * ease((t - 3.4) / .4), nod=8 * (1 - r), spaceL='root', spaceR='root', armL=(a, (1, .2, -.6)), armR=(b, (-1, .2, -.6)), curl=.75, face={'BrowUp': .4 + .4 * r, 'BrowAngry': .4 * (1 - r), 'MouthLaugh': .4})
+    slump(c['gunda1'], t, (SX(2), -.05, 0), 180); slump(c['gunda2'], t + 2, (SX(2) + .42, .65, .72), 172); r = ease((t - 2.2) / .25); at = (SX(2) + 2.9, 2.2, 0); h = c['bunty']; g = .04 * math.sin(t * 11); a, b = V((.2 + .5 * r, -1.35, 4.05 + g)), V((-.2 - .5 * r, -1.35, 4.05 - g)); stand(h, t * 1.4, at, 205, look=24 * ease((t - 3.4) / .4), nod=8 * (1 - r), spaceL='root', spaceR='root', armL=(a, (1, .2, -.6)), armR=(b, (-1, .2, -.6)), curl=.75, face={'BrowUp': .4 + .4 * r, 'BrowAngry': .4 * (1 - r), 'MouthLaugh': .4})
     P['tk'].location = hand(h, 'L') + V((0, 0, .22)); P['tk2'].location = hand(h, 'R') + V((0, 0, .22)); P['tk'].rotation_euler = (0, .35 * r, .5); P['tk2'].rotation_euler = (0, -.35 * r, .5)
 def s7(t, u, c, P):  # Tara swings under the rail and hooks the stick between his feet
     h, g = c['tara'], c['gunda3']; bar = V((-1.5, -13.2, BZ + 2.15)); hit = 2.6
@@ -75,7 +75,7 @@ def s7(t, u, c, P):  # Tara swings under the rail and hooks the stick between hi
     if t < 1.4: put(h, 'Run', (t * 1.1) % 1, at=(-1.5, -15.0 + 1.2 * ease(t / 1.4) , BZ), yaw=180, face=MAD)
     elif t < 3.4:
         q = (t - 1.4) / 2.0; a = math.radians(-20 + 115 * math.sin(q * math.pi) * (1 if q < .5 else 1)); an = 105 * math.sin(q * math.pi); R = Euler((math.radians(-an), 0, 0)).to_matrix(); loc = bar - R @ V((0, -.35, 5.6)); put(h, 'Jump', .5, at=loc, tilt=(-an, 0, 0), yaw=0, spaceL='root', spaceR='root', hips=(0, 0, 0), curl=.95, armL=((.55, -.37, 5.9), (1, .3, 0)), armR=((-.55, -.37, 5.9), (-1, .3, 0)), legL=((.3, -.55 - .6 * math.sin(q * math.pi), 1.0), (.2, -1, 0), (30, 0, 0)), legR=((-.3, -.45 - .6 * math.sin(q * math.pi), .8), (-.2, -1, 0), (30, 0, 0)), face=MAD)
-    else: guard(h, t, (-1.5, -14.6, BZ), 60)
+    else: guard(h, t, (-1.5, -14.6, BZ), 118)
     gx = V((2.2, -15.2, BZ))
     if t < hit: guard(g, t, gx + V((1.4 * (1 - ease(t / 1.6)), 0, 0)), -90); stick(P, g, (-.8, 0, .5), off=.7)
     else:
@@ -105,16 +105,16 @@ E1 = S1.EDGE
 def orbit(t, u): a = math.radians(-62 + 78 * ease(u)); return V((K.x + 13.5 * math.sin(a), K.y - 13.5 * math.cos(a) + 1.5, 5.2 + 1.2 * u)) if K.y - 13.5 * math.cos(a) + 1.5 > -12 else V((0, -12, 6)), V((-.4, 4.4, 2.9)), 25
 SHOTS = [
     Shot('orbit', 6, s1, orbit, place='hall'),
-    Shot('seat_break', 5, s2, lambda t, u: (V((8.6 - .6 * u, 6.2, 3.6)), V((1.7, 1.6, 3.0)), 33), hits=(2.0,), place='hall'),
+    Shot('seat_break', 5, s2, lambda t, u: (V((8.2 - .6 * u, -3.4, 5.3)), V((1.8, 2.0, 3.0)), 31), hits=(2.0,), place='hall'),
     Shot('repaired', 7, s3, lambda t, u: (V((.2, -5.2 + .4 * u, 4.9)), V((1.9, 1.9, 4.2)), 44), [('kesariya', 'ये सीट आपा ने कल ही ठीक कराई थी', 3.0, 5.4)], place='hall'),
-    Shot('shoulder', 6, s4, lambda t, u: (V((-2.4 - 1.6 * u, -7.0, 3.4)), V((-2.4 - 1.4 * u, 6.2, 3.0)), 32), hits=(1.55, 2.4), place='hall'),
+    Shot('shoulder', 6, s4, lambda t, u: (V((-2.4 - 1.6 * u, -6.2, 6.5)), V((-2.4 - 1.6 * u, 6.2, 2.9)), 30), hits=(1.55, 2.4), place='hall'),
     Shot('lap', 10, s5, lambda t, u: (V((-9.6 + 1.2 * u, 11.0, 5.6)), V((-3.4 - 1.2 * u, 2.4, 2.7)), 30), hits=(5.9,), place='hall'),
     Shot('tickets', 8, s6, lambda t, u: (V((-6.4, 9.6 - .7 * u, 4.6)), V((-4.4, 1.4, 3.4)), 37), [('bunty', 'इंटरवल में उठना अब', 3.4, 5.2)], place='hall'),
     Shot('swing', 8, s7, lambda t, u: (V((-3.4 + 1.6 * u, -3.4, 9.6)), V((.2, -14.4, BZ + 2.2)), 30), hits=(2.6, 3.1), place='balcony'),
-    Shot('door', 11, s8, lambda t, u: (V((-1.6 + .8 * u, -7.6, BZ + 3.6)), V((3.9, -16.6, BZ + 3.0)), 32), hits=(4.5, 6.6, 7.3), place='balcony'),
-    Shot('aapa_out', 5, s9, lambda t, u: (V((-4.2 + 2.5 * u, -5.4, 4.4)), V((-5.6 + 3.6 * u, 6, 3.3)), 31), place='hall'),
-    Shot('banter', 8, s10, lambda t, u: (V((6.6, -6.6 + .5 * u, 4.3)), V((8.6, 2.4, 4.4)), 40), [('rana', 'ऊपर किसे बचाएगी', .9, 2.5), ('tara', 'तुझे', 3.7, 4.3), ('tara', 'नीचे गिरेगा तो', 5.1, 6.6)], place='hall'),
-    Shot('stairs', 5, s11, lambda t, u: (V((4.4, 1.6, 6.4)), V((13.2, -6.0, 5.4)), 33), hits=(1.7,), place='hall'),
+    Shot('door', 11, s8, lambda t, u: (V((-3.8 + .7 * u, -14.0, BZ + 3.9)), V((3.9, -16.7, BZ + 3.1)), 29), hits=(4.5, 6.6, 7.3), place='balcony'),
+    Shot('aapa_out', 5, s9, lambda t, u: (V((-4.2 + 2.5 * u, -5.6, 6.6)), V((-5.6 + 3.6 * u, 6, 3.1)), 31), place='hall'),
+    Shot('banter', 8, s10, lambda t, u: (V((6.8, -6.4 + .5 * u, 6.2)), V((8.7, 2.4, 4.25)), 40), [('rana', 'ऊपर किसे बचाएगी', .9, 2.5), ('tara', 'तुझे', 3.7, 4.3), ('tara', 'नीचे गिरेगा तो', 5.1, 6.6)], place='hall'),
+    Shot('stairs', 5, s11, lambda t, u: (V((3.6, 1.0, 7.4)), V((13.2, -6.2, 6.0)), 32), hits=(1.7,), place='hall'),
     Shot('leap', 4, d1, lambda t, u: (V((10.5 - 1.5 * u, E1 - 7 + 1.0 * u, 2.2)), V((0, E1 + .2 - 1.6 * u, 3.0 - .8 * u)), 31, 4), place='roof'),
     Shot('side_wide', 3, d2, lambda t, u: (V((13.0, E1 - 7.5, 1.2)), V((.2, E1 - .4, -.4)), 30), hits=(.05,), place='roof'),
     Shot('empty', 1.4, d3, lambda t, u: (V((-1.3, E1 - 7.2, -4.9)), V((-.35, E1 - 1.3, -4.2)), 46), [('kesariya', 'खाली है', .2, 1.0)], place='roof'),
