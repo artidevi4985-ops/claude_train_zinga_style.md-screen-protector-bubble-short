@@ -3,7 +3,7 @@ from scenes.common import *
 CAST = ['kesariya', 'tara', 'aapa', 'bunty', 'moh1', 'moh2', 'moh3', 'moh4']; X = SX(4)
 def build_set(place):
     T.hall('house' if place == 'note' else 'show'); P = {}; pa = E.mat('Note', (1, .93, .7), .9); ink = E.mat('Paper_Ink', (.1, .06, .05), .8); e = group(P, 'note', [E.box((0, 0, 0), (1.75, .02, 1.05), pa, 0, 0, 'Prop')], (X, -2.16, 2.9))
-    for i, s in enumerate(('केसरिया के', 'पीछे वाली सीट', 'मुफ़्त')): o = T.text(s, (0, -.02, .3 - i * .3), .3, ink, depth=.004); o.parent = e
+    T.sign('note', (0, -.02, 0), 1.0, (.12, .05, .04), prefix='Prop_Sign').parent = e
     E.light('Crowd', (1, 6, 9), 900, (1, .9, .78), 6, aim=(1.5, -4, 3)); E.light('Back', (2, -9, 9), 420, (1, .85, .65), 4, aim=(2, -2, 3)); return P
 def note(t, u, c, P): b = c['bunty']; at = V((X + 1.75, -3.6, 0)); q = ease((t - .4) / .5); pr = .05 * math.sin(max(0, t - 1.0) * 12) * (1.0 < t < 2.1); d = ease((t - 2.3) / .5); w = V((X + .7, -2.35, 3.2 + pr)); stand(b, t, at, 150 - 120 * d, look=-10, spaceR='root', spaceL='root', armR=(V((-.9, -.6, 3.0)).lerp(local(b, at, 150, w + V((-.6, 0, -.3))), q * (1 - d)), (-1, .3, -.2)), armL=(V((.9, -.6, 3.0)).lerp(local(b, at, 150, w), q * (1 - d)), (1, .3, -.2)), curl=.15 + .4 * d, face={'BrowUp': .8, 'MouthLaugh': .6 * d}); P['note'].location = V((X, -2.16 - .5 * (1 - q), 2.9))
 G = (('moh1', 0, -4.7), ('moh3', 1, -4.7), ('moh2', 6, -4.7), ('moh4', 7, -4.7))

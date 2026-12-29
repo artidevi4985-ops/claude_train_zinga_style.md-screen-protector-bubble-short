@@ -17,6 +17,15 @@ def cloth(a, b, z0, z1, m, waves=9, amp=.28, depth=(0, 1, 0), sag=0, n=90, rows=
     return mesh(vs, [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(rows - 1) for i in range(n - 1)], m, name)
 def text(s, loc, size, m, rot=(90, 0, 0), depth=.05):
     c = bpy.data.curves.new('Sign', 'FONT'); c.body = s; c.size = size; c.extrude = depth; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.materials.append(m); o = bpy.data.objects.new('Set_Sign', c); o.location = loc; o.rotation_euler = [math.radians(q) for q in rot]; bpy.context.scene.collection.objects.link(o); return o
+def sign(name, loc, height, color, rot=(90, 0, 0), glow=0, prefix='Set_Sign'):
+    """A flat sign from signs/<name>.png (white letters on transparent), so Hindi letters join correctly. height is the picture height."""
+    import os
+    im = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'signs', name + '.png'), check_existing=True); w = height * im.size[0] / im.size[1]; k = 'Sign_%s_%s' % (name, '_'.join('%.2f' % c for c in color)); m = bpy.data.materials.get(k)
+    if not m:
+        m = bpy.data.materials.new(k); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (*color, 1); bs.inputs['Roughness'].default_value = .5
+        if glow: bs.inputs['Emission Color'].default_value = (*color, 1); bs.inputs['Emission Strength'].default_value = glow
+        tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = im; tx.extension = 'CLIP'; nt.links.new(tx.outputs['Alpha'], bs.inputs['Alpha'])
+    me = bpy.data.meshes.new(prefix); me.from_pydata([(-w / 2, -height / 2, 0), (w / 2, -height / 2, 0), (w / 2, height / 2, 0), (-w / 2, height / 2, 0)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(); [setattr(uv.data[i], 'uv', q) for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))]; me.materials.append(m); o = bpy.data.objects.new(prefix, me); o.location = loc; o.rotation_euler = [math.radians(q) for q in rot]; bpy.context.scene.collection.objects.link(o); o.visible_shadow = False; return o
 def sun(c, r, m, axis='Y'):  # the emblem that is on the key and on the screen frame
     c = V(c); f = (lambda x, z: V((x, 0, z))) if axis == 'Y' else (lambda x, z: V((0, x, z))); d = V((0, .12, 0)) if axis == 'Y' else V((.12, 0, 0)); cyl(c - d, c + d, r * .5, m, 32)
     for i in range(12): a = i / 12 * 6.2832; cyl(c + f(math.cos(a), math.sin(a)) * r * .62, c + f(math.cos(a), math.sin(a)) * r, r * .07, m, 8)
@@ -94,7 +103,7 @@ def courtyard(time='golden'):
     box((0, 10.95, 3.4), (6.4, .3, 6.8), mat('Doorway', (.03, .015, .012))); [box((s * 3.4, 10.8, 3.5), (.6, .6, 7), wd, 0, .08) for s in (-1, 1)]; [box((s * 4.4, 10.3, 3.4), (2.6, .25, 6.6), wd, s * 38, .08) for s in (-1, 1)]
     for s in (-1, 1):
         for k in (0, 1): cyl((s * (6.4 + k * 6.8), 10.6, 0), (s * (6.4 + k * 6.8), 10.6, 7.6), .42, pl, 24); cyl((s * (6.4 + k * 6.8), 10.6, 7.3), (s * (6.4 + k * 6.8), 10.6, 7.8), .62, go, 24)
-    box((9.8, 10.9, 4.3), (4, .4, 3), tr, 0, .1); box((9.8, 10.65, 4.3), (3, .1, 2.1), mat('Ticket_In', (1, .6, .25), .5, 0, 1.6)); box((9.8, 10.2, 2.8), (4.2, 1.2, .2), wd); text('टिकट', (9.8, 10.95, 6.4), .9, go, depth=.04); [cyl((8.7 + i * .55, 10.45, 3.3), (8.7 + i * .55, 10.45, 5.3), .04, go, 8) for i in range(5)]
+    box((9.8, 10.9, 4.3), (4, .4, 3), tr, 0, .1); box((9.8, 10.65, 4.3), (3, .1, 2.1), mat('Ticket_In', (1, .6, .25), .5, 0, 1.6)); box((9.8, 10.2, 2.8), (4.2, 1.2, .2), wd); sign('ticket', (9.8, 10.9, 6.35), 1.35, (.32, .04, .02)); [cyl((8.7 + i * .55, 10.45, 3.3), (8.7 + i * .55, 10.45, 5.3), .04, go, 8) for i in range(5)]
     for i, (c, c2) in enumerate((((.65, .05, .04), (1, .75, .2)), ((.04, .22, .4), (.95, .5, .1)))): x = -11.6 + i * 3.4; box((x, 10.85, 4.4), (2.7, .2, 3.9), wd, 0, .05); box((x, 10.7, 4.4), (2.4, .08, 3.6), mat('Poster_%d' % i, c)); cyl((x, 10.68, 4.9), (x, 10.6, 4.9), .85, mat('Poster_b%d' % i, c2), 32); box((x, 10.62, 3.2), (1.8, .06, .4), mat('Poster_b%d' % i, c2), 0, 0)
     for s in (-1, 1): box((s * 18, 1, 5), (1.2, 30, 10), mat('Side_Wall', (.55, .28, .2) if g else (.2, .15, .16), .95)); [box((s * 17.3, y, 5.6), (.2, 2.4, 3), tr, 0, .05) for y in (-6, 1, 7)]
     SH = [(.85, .82, .76), (.75, .15, .1), (.95, .6, .12), (.12, .4, .42)]
