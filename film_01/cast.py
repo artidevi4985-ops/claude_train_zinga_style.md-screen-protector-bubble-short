@@ -34,6 +34,10 @@ def buttons(N, m='gold', y=-.62, zs=(3.0, 3.35, 3.7, 4.0)): return blob(N, [((0,
 def front(N, z):  # outermost point of the shirt at the middle of the chest
     return min((v.co.y for v in N['ganji'].data.vertices if abs(v.co.x) < .08 and abs(v.co.z - z) < .06), default=-.5)
 
+def x_moh1(N): cap_hair(N, .7, .12, [((0, -.4, .92), (.5, .4, .16))]); stache(N, .3); buttons(N)
+def x_moh2(N): cap_hair(N, .3, .35, [((s * .85, .15, .15), (.16, .35, .3)) for s in (1, -1)]); stache(N, .42, r=.07); collar(N, 'ganji', .34, 4.46, .14)
+def x_moh3(N): C, R = N['HEAD_C'], N['HEAD_R']; cap_hair(N, .7, .05, [((0, .95, .45), (.42, .4, .42)), ((.35, -.55, .82), (.4, .2, .2)), ((-.35, -.55, .82), (.4, .2, .2))]); [torus(N, on(N, s * 1.45, -.4, .08), .08, .025, (1, .3, 0), 'Hoop', 'gold', 'head') for s in (1, -1)]; collar(N, 'cloth2', .35, 4.46, .16)
+def x_moh4(N): cap_hair(N, .75, .1, [((x, -.3, 1.0), (.22, .22, .2)) for x in (-.4, 0, .4)]); collar(N, 'ganji', .33, 4.44, .1)
 def x_tara(N):  # long golden waves, hoops, zip jacket with a gold belt
     C, R = N['HEAD_C'], N['HEAD_R']; cap_hair(N, .72, .02, [((.4, -.6, .78), (.44, .22, .24)), ((-.28, -.62, .82), (.46, .22, .22)), ((.1, -.2, 1.0), (.6, .6, .2))]); H = lambda x, y, z: C + V((x, y, z)) * R; L = []
     for x, y, z, w in ((-.9, .5, -1.25, .3), (-.5, .92, -1.55, .33), (0, 1.05, -1.7, .35), (.5, .92, -1.55, .33), (.9, .5, -1.25, .3)):   # wavy back hair
@@ -63,6 +67,10 @@ def x_gunda(col):
     return f
 K = (.95, .235, .006); GS = ((.16, .2, .05), (.33, .11, .04), (.05, .16, .22), (.3, .07, .12)); GC = ((.6, .04, .03), (.75, .5, .05), (.7, .7, .7), (.05, .3, .15))
 CAST = {'kesariya': {},
+    'moh1': dict(skin=(.42, .2, .62), top=(.85, .55, .08), pants=(.2, .1, .05), shoe=(.3, .12, .05), iris=(.1, .3, .1), hair=(.02, .015, .02), bulk=.72, wide=.78, legs=.8, belly=.62, soft=60, muscle=.1, height=.93, shirt=1, sleeve=.62, extra=x_moh1),
+    'moh2': dict(skin=(.2, .55, .3), top=(.75, .78, .85), pants=(.05, .07, .16), shoe=(.15, .15, .18), iris=(.35, .15, .03), hair=(.3, .3, .32), bulk=.66, wide=.74, legs=.76, soft=60, muscle=.1, height=.9, shirt=1, sleeve=1.05, extra=x_moh2),
+    'moh3': dict(skin=(.9, .45, .55), top=(.1, .3, .7), pants=(.3, .05, .2), shoe=(.8, .7, .3), iris=(.05, .25, .5), hair=(.2, .03, .02), cloth2=(.95, .8, .3), curvy=1, bulk=.7, wide=.72, legs=.76, soft=45, muscle=.1, height=.88, shirt=1, sleeve=.9, lash=1.8, extra=x_moh3),
+    'moh4': dict(skin=(.3, .5, .85), top=(.2, .55, .2), pants=(.35, .3, .25), shoe=(.7, .1, .05), iris=(.3, .12, .02), hair=(.05, .02, .01), bulk=.66, wide=.72, legs=.72, soft=80, muscle=.1, height=.66, shirt=1, sleeve=.6, extra=x_moh4),
     'tara': dict(skin=(.015, .42, .47), top=(.62, .025, .16), pants=(.025, .035, .1), shoe=(.8, .8, .82), iris=(.75, .3, .02), hair=(.86, .5, .1), cloth2=(.95, .55, .05), curvy=1, bulk=.78, wide=.76, legs=.86, muscle=.1, soft=45, height=.95, shirt=1, sleeve=1.35, lash=2.1, browk=.58, face=dict(hiH=.235, loH=.17, ir=.185, w=.235, bang=.2), extra=x_tara),
     'bhairav': dict(skin=(.27, .03, .15), top=(.02, .018, .03), pants=(.05, .02, .045), shoe=(.09, .035, .02), iris=(.85, .4, .01), hair=(.22, .22, .24), cloth2=(.6, .33, .05), bulk=1.12, wide=1.06, belly=.82, muscle=.6, height=1.2, shirt=1, sleeve=1.85, browk=1.5, face=dict(hiH=.125, loH=.12, ir=.13, bang=.55, w=.24, cv=-.03, side=.05), extra=x_bhairav),
     'rana': dict(skin=(.12, .19, .29), top=(.03, .035, .045), pants=(.045, .045, .055), shoe=(.05, .05, .06), iris=(.15, .8, .45), hair=(.02, .02, .025), bulk=.94, wide=.98, legs=.85, height=1.08, shirt=0, glove='R', browk=1.1, face=dict(hiH=.12, loH=.12, ir=.12, bang=.45, cv=0, side=0, w=.2), extra=x_rana),
