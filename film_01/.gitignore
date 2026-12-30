@@ -1,0 +1,6 @@
+__pycache__/
+# drafts are rendered again and again; the finished film is committed instead
+seq*_draft.mp4
+__pycache__/
+film_part_*
+film_01_full_draft.mp4
