@@ -6,6 +6,8 @@
 
 **Format:** Dekhne wala hi hero hai. Ek narrator "tum" kehkar poori kahani sunata hai. Characters bolte nahi, sirf acting karte hain. Lambai lagbhag 8 minute.
 
+**Bolne ka time:** 666 shabd, yaani lagbhag 4.6 minute. Baaki time action, comedy aur khamoshi ka hai. Final lambai 6 se 8 minute ke beech hogi.
+
 **Hamari kahani alag kaise hai:** reference video me joote roz bhaari hote hain. Yahan ganji hai, wajan logon ki hansi se badhta hai, aur ant me wahi niyam villain ko harata hai. Reference se sirf format liya hai, kahani nahi.
 
 ## Ganji ke niyam
